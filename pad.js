@@ -1,12 +1,13 @@
 /* ==========================================================================
    Doble A — Live Pad Mix (Colchón Ambiental / Worship Pad)
-   Motor de síntesis 100% Web Audio API · Sin archivos de audio externos
+   Pad grabado en BASE + canales de síntesis Web Audio API
    ========================================================================== */
 (function () {
     'use strict';
 
     const STORAGE_KEY = 'doblea_padmix_settings';
     const PAD_CHANNELS = ['BASE', 'CH2', 'CH3', 'CH4'];
+    const BASE_PAD_FILE = 'Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a';
 
     const PRESET_DEFS = [
         { id: 'pad1',   name: 'Pad 1 (Padrão)' },
@@ -33,9 +34,6 @@
             CH3:    { preset: 'pad1',   volume: 0.55 },
             CH4:    { preset: 'pad1',   volume: 0.55 }
         },
-        // --- Configuración del archivo M4A cacheado ---
-        padFileName: 'Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a',
-        padCacheKey: 'pad_m4a_cache'
     };
 
     const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
@@ -201,6 +199,10 @@
             this.voices = {};
             this.currentFreqs = [];
             this.stopTimeout = null;
+            this.basePadBuffer = null;
+            this.basePadLoadPromise = null;
+            this.basePadSource = null;
+            this.playRequestId = 0;
         }
 
         getSettings() { return this.settings; }
@@ -310,11 +312,21 @@
             const info = this.getToneInfo();
             this.currentFreqs = info.freqs;
             if (this.isPlaying) {
-                PAD_CHANNELS.forEach((id) => this.startChannel(id, this.settings.channels[id].preset));
+                if (this.basePadSource) {
+                    this.basePadSource.playbackRate.setTargetAtTime(
+                        this.calculatePadPlaybackRate(info.tone),
+                        this.audioCtx.currentTime,
+                        0.05
+                    );
+                }
+                PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((id) =>
+                    this.startChannel(id, this.settings.channels[id].preset)
+                );
             }
         }
 
         startChannel(channelId, presetId) {
+            this.stopChannel(channelId);
             const ctx = this.getAudioContext();
             const dest = this.getChannelGain(channelId);
             const voice = new PadVoice(ctx, dest, presetId, this.currentFreqs);
@@ -322,7 +334,53 @@
             this.voices[channelId] = voice;
         }
 
+        loadBasePadBuffer(ctx) {
+            if (this.basePadBuffer) return Promise.resolve(this.basePadBuffer);
+            if (this.basePadLoadPromise) return this.basePadLoadPromise;
+
+            const url = new URL(`pads/${BASE_PAD_FILE}`, document.baseURI);
+            this.basePadLoadPromise = fetch(url.href)
+                .then((response) => {
+                    if (!response.ok) throw new Error(`No se pudo cargar el pad base (${response.status})`);
+                    return response.arrayBuffer();
+                })
+                .then((data) => ctx.decodeAudioData(data))
+                .then((buffer) => {
+                    this.basePadBuffer = buffer;
+                    return buffer;
+                })
+                .catch((error) => {
+                    this.basePadLoadPromise = null;
+                    throw error;
+                });
+            return this.basePadLoadPromise;
+        }
+
+        calculatePadPlaybackRate(tone) {
+            const cleanTone = normalizeNote(String(tone || 'C').replace(/m$/, '').replace(/maj.*$/, ''));
+            const toneIndex = chromaticScale.indexOf(cleanTone);
+            let semitones = toneIndex < 0 ? 0 : toneIndex;
+            if (semitones > 6) semitones -= 12;
+            return Math.pow(2, semitones / 12);
+        }
+
+        startBaseChannel(ctx, buffer, tone) {
+            this.stopChannel('BASE');
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            source.loop = true;
+            source.playbackRate.value = this.calculatePadPlaybackRate(tone);
+            source.connect(this.getChannelGain('BASE'));
+            source.start();
+            this.basePadSource = source;
+        }
+
         stopChannel(channelId) {
+            if (channelId === 'BASE' && this.basePadSource) {
+                try { this.basePadSource.stop(); } catch (e) { /* noop */ }
+                try { this.basePadSource.disconnect(); } catch (e) { /* noop */ }
+                this.basePadSource = null;
+            }
             if (this.voices[channelId]) {
                 try { this.voices[channelId].stop(); } catch (e) { /* noop */ }
                 this.voices[channelId] = null;
@@ -341,35 +399,49 @@
         stopAllChannels() {
             PAD_CHANNELS.forEach((id) => this.stopChannel(id));
         }
-        play() {
+        async play() {
             const ctx = this.getAudioContext();
             if (this.isPlaying) return;
             if (this.stopTimeout) { clearTimeout(this.stopTimeout); this.stopTimeout = null; }
             this.isPlaying = true;
-            this.currentFreqs = this.getToneInfo().freqs;
-
-            const now = ctx.currentTime;
-            const vol = Math.max(0.0001, this.settings.masterVolume);
-            const fade = Math.max(0.1, this.settings.fadeIn);
+            const requestId = ++this.playRequestId;
 
             try {
+                const baseBuffer = await this.loadBasePadBuffer(ctx);
+                if (!this.isPlaying || requestId !== this.playRequestId) return;
+
+                const info = this.getToneInfo();
+                this.currentFreqs = info.freqs;
+                const now = ctx.currentTime;
+                const vol = Math.max(0.0001, this.settings.masterVolume);
+                const fade = Math.max(0.1, this.settings.fadeIn);
                 this.masterGain.gain.cancelScheduledValues(now);
                 this.masterGain.gain.setValueAtTime(0.0001, now);
                 this.masterGain.gain.exponentialRampToValueAtTime(vol, now + fade);
-            } catch (e) { /* noop */ }
-
-            PAD_CHANNELS.forEach((channelId) => {
-                const channel = this.settings.channels[channelId];
-                const dest = this.getChannelGain(channelId);
-                const voice = new PadVoice(ctx, dest, channel.preset, this.currentFreqs);
-                voice.start();
-                this.voices[channelId] = voice;
-            });
+                this.startBaseChannel(ctx, baseBuffer, info.tone);
+                PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((channelId) => {
+                    this.startChannel(channelId, this.settings.channels[channelId].preset);
+                });
+            } catch (error) {
+                if (requestId === this.playRequestId) {
+                    this.isPlaying = false;
+                    this.settings.enabled = false;
+                    this.stopAllChannels();
+                    console.error('Error al reproducir el pad base:', error);
+                    if (typeof showNotification === 'function') {
+                        showNotification('⚠️ No se pudo cargar el pad de la carpeta pads.');
+                    }
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (storageError) { /* noop */ }
+                    if (typeof refreshPadMixHeader === 'function') refreshPadMixHeader();
+                }
+                throw error;
+            }
         }
 
         stop() {
             if (!this.isPlaying) return;
             this.isPlaying = false;
+            this.playRequestId++;
             const ctx = this.audioCtx;
             const now = ctx ? ctx.currentTime : 0;
             const fade = Math.max(0.1, this.settings.fadeOut);
@@ -388,13 +460,13 @@
 
         toggle() {
             if (this.isPlaying) { this.stop(); return false; }
-            this.play();
+            this.play().catch(() => {});
             return true;
         }
 
         setMixEnabled(on) {
             this.settings.enabled = !!on;
-            if (on) { this.play(); } else { this.stop(); }
+            if (on) { this.play().catch(() => {}); } else { this.stop(); }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
             return this.settings.enabled;
         }
@@ -477,6 +549,7 @@
         }
 
         setChannelPreset(channelId, presetId) {
+            if (channelId === 'BASE') return;
             this.settings.channels[channelId].preset = presetId;
             this.stopChannelHard(channelId);
             if (this.isPlaying) {
@@ -564,6 +637,13 @@ function renderPadMixChannels() {
     const padMix = getPadMix();
     ['BASE', 'CH2', 'CH3', 'CH4'].forEach((channelId) => {
         const config = padMix.getChannelConfig(channelId);
+        const presetControl = channelId === 'BASE'
+            ? '<div class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2 py-1.5 text-amber-300 font-semibold text-xs">🎼 Pad grabado en C · Base</div>'
+            : `
+                <select id="pad-channel-preset_${channelId}" onchange="setPadChannelPreset('${channelId}', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono text-xs focus:border-amber-500 focus:outline-none">
+                    ${PRESET_OPTIONS.map((p) => `<option value="${p.id}" ${p.id === config.preset ? 'selected' : ''}>${p.name}</option>`).join('')}
+                </select>
+            `;
         const card = document.createElement('div');
         card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-2';
         card.innerHTML = `
@@ -571,9 +651,7 @@ function renderPadMixChannels() {
                 <span class="text-xs font-black text-amber-300 font-mono tracking-wider">${channelId}</span>
                 <span id="pad-channel-vol-label_${channelId}" class="text-[10px] font-mono font-bold text-slate-300">${Math.round(config.volume * 100)}%</span>
             </div>
-            <select id="pad-channel-preset_${channelId}" onchange="setPadChannelPreset('${channelId}', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono text-xs focus:border-amber-500 focus:outline-none">
-                ${PRESET_OPTIONS.map((p) => `<option value="${p.id}" ${p.id === config.preset ? 'selected' : ''}>${p.name}</option>`).join('')}
-            </select>
+            ${presetControl}
             <div class="flex items-center gap-2">
                 <input type="range" id="pad-channel-volume_${channelId}" min="0" max="100" value="${Math.round(config.volume * 100)}" oninput="setPadChannelVolume('${channelId}', this.value / 100)" class="flex-1 accent-amber-500 cursor-pointer">
             </div>
