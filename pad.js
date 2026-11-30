@@ -29,6 +29,8 @@ const PAD_CHANNEL_INFO = {
     const EXTRA_CHANNELS = PAD_CHANNELS.filter((id) => id !== 'BASE');
     const LOOP_CROSSFADE_SECONDS = 1.25;
     const LOOP_START_MARGIN_SECONDS = 1;
+    const MIN_FADE_SECONDS = 1;
+    const MAX_FADE_SECONDS = 10;
     const DEFAULTS = {
         enabled: false,
         layersEnabled: true,
@@ -66,8 +68,8 @@ const PAD_CHANNEL_INFO = {
         }
 
         settings.masterVolume = Math.max(0, Math.min(1, settings.masterVolume));
-        settings.fadeIn = Math.max(0.1, settings.fadeIn);
-        settings.fadeOut = Math.max(0.1, settings.fadeOut);
+        settings.fadeIn = Math.max(MIN_FADE_SECONDS, Math.min(MAX_FADE_SECONDS, settings.fadeIn));
+        settings.fadeOut = Math.max(MIN_FADE_SECONDS, Math.min(MAX_FADE_SECONDS, settings.fadeOut));
         PAD_CHANNELS.forEach((id) => {
             const maxVolume = id === 'BASE' ? 1 : 0.5;
             settings.channels[id].volume = Math.max(0, Math.min(maxVolume, settings.channels[id].volume));
@@ -450,12 +452,12 @@ const PAD_CHANNEL_INFO = {
         }
 
         setFadeIn(seconds) {
-            this.settings.fadeIn = Math.max(0.1, seconds);
+            this.settings.fadeIn = Math.max(MIN_FADE_SECONDS, Math.min(MAX_FADE_SECONDS, seconds));
             this.saveSettings();
         }
 
         setFadeOut(seconds) {
-            this.settings.fadeOut = Math.max(0.1, seconds);
+            this.settings.fadeOut = Math.max(MIN_FADE_SECONDS, Math.min(MAX_FADE_SECONDS, seconds));
             this.saveSettings();
         }
 
@@ -587,11 +589,17 @@ function setPadMixMasterVolume(value) {
 }
 
 function setPadMixFadeIn(seconds) {
-    getPadMix().setFadeIn(parseFloat(seconds));
+    const value = parseFloat(seconds);
+    getPadMix().setFadeIn(value);
+    const label = document.getElementById('pad-fadein-val');
+    if (label) label.innerText = `${getPadMix().settings.fadeIn.toFixed(1)} s`;
 }
 
 function setPadMixFadeOut(seconds) {
-    getPadMix().setFadeOut(parseFloat(seconds));
+    const value = parseFloat(seconds);
+    getPadMix().setFadeOut(value);
+    const label = document.getElementById('pad-fadeout-val');
+    if (label) label.innerText = `${getPadMix().settings.fadeOut.toFixed(1)} s`;
 }
 
 function padMixRestoreDefaults() {
@@ -636,4 +644,14 @@ function syncPadMixHeaderUI() {
     const volume = getPadMix().settings.masterVolume;
     if (masterSlider) masterSlider.value = String(Math.round(volume * 100));
     if (masterLabel) masterLabel.innerText = `${Math.round(volume * 100)}%`;
+    const fadeIn = getPadMix().settings.fadeIn;
+    const fadeOut = getPadMix().settings.fadeOut;
+    const fadeInSlider = document.getElementById('pad-fadein-slider');
+    const fadeInLabel = document.getElementById('pad-fadein-val');
+    const fadeOutSlider = document.getElementById('pad-fadeout-slider');
+    const fadeOutLabel = document.getElementById('pad-fadeout-val');
+    if (fadeInSlider) fadeInSlider.value = String(fadeIn);
+    if (fadeInLabel) fadeInLabel.innerText = `${fadeIn.toFixed(1)} s`;
+    if (fadeOutSlider) fadeOutSlider.value = String(fadeOut);
+    if (fadeOutLabel) fadeOutLabel.innerText = `${fadeOut.toFixed(1)} s`;
 }
