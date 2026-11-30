@@ -201,9 +201,8 @@
             this.voices = {};
             this.currentFreqs = [];
             this.stopTimeout = null;
-            this.basePadBuffer = null;
-            this.basePadLoadPromise = null;
-            this.basePadSource = null;
+            this.basePadAudio = null;
+            this.basePadMediaSource = null;
             this.playRequestId = 0;
         }
 
@@ -315,12 +314,8 @@
             const info = this.getToneInfo();
             this.currentFreqs = info.freqs;
             if (this.isPlaying) {
-                if (this.basePadSource) {
-                    this.basePadSource.playbackRate.setTargetAtTime(
-                        this.calculatePadPlaybackRate(info.tone),
-                        this.audioCtx.currentTime,
-                        0.05
-                    );
+                if (this.basePadAudio && !this.basePadAudio.paused) {
+                    this.basePadAudio.playbackRate = this.calculatePadPlaybackRate(info.tone);
                 }
                 PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((id) => {
                     if (this.settings.layersEnabled) {
@@ -349,28 +344,6 @@
             this.voices[channelId] = voice;
         }
 
-        loadBasePadBuffer(ctx) {
-            if (this.basePadBuffer) return Promise.resolve(this.basePadBuffer);
-            if (this.basePadLoadPromise) return this.basePadLoadPromise;
-
-            const url = new URL(`pads/${BASE_PAD_FILE}`, document.baseURI);
-            this.basePadLoadPromise = fetch(url.href)
-                .then((response) => {
-                    if (!response.ok) throw new Error(`No se pudo cargar el pad base (${response.status})`);
-                    return response.arrayBuffer();
-                })
-                .then((data) => ctx.decodeAudioData(data))
-                .then((buffer) => {
-                    this.basePadBuffer = buffer;
-                    return buffer;
-                })
-                .catch((error) => {
-                    this.basePadLoadPromise = null;
-                    throw error;
-                });
-            return this.basePadLoadPromise;
-        }
-
         calculatePadPlaybackRate(tone) {
             const cleanTone = normalizeNote(String(tone || 'C').replace(/m$/, '').replace(/maj.*$/, ''));
             const toneIndex = chromaticScale.indexOf(cleanTone);
@@ -379,22 +352,52 @@
             return Math.pow(2, semitones / 12);
         }
 
-        startBaseChannel(ctx, buffer, tone) {
-            this.stopChannel('BASE');
-            const source = ctx.createBufferSource();
-            source.buffer = buffer;
-            source.loop = true;
-            source.playbackRate.value = this.calculatePadPlaybackRate(tone);
-            source.connect(this.getChannelGain('BASE'));
-            source.start();
-            this.basePadSource = source;
+        startBaseChannel(ctx, tone) {
+            if (!this.basePadAudio) {
+                const url = new URL(`pads/${BASE_PAD_FILE}`, document.baseURI);
+                const audio = new Audio(url.href);
+                audio.loop = true;
+                audio.preload = 'auto';
+                audio.playsInline = true;
+                audio.preservesPitch = false;
+                if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = false;
+                audio.addEventListener('error', () => {
+                    this.handleBasePadPlaybackError(new Error('No se pudo reproducir el archivo M4A del pad base.'));
+                });
+                this.basePadAudio = audio;
+                this.basePadMediaSource = ctx.createMediaElementSource(audio);
+                this.basePadMediaSource.connect(this.getChannelGain('BASE'));
+            }
+
+            const audio = this.basePadAudio;
+            audio.playbackRate = this.calculatePadPlaybackRate(tone);
+            if (!audio.paused) audio.pause();
+            if (audio.readyState > 0) audio.currentTime = 0;
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch((error) => this.handleBasePadPlaybackError(error));
+            }
+        }
+
+        handleBasePadPlaybackError(error) {
+            if (!this.isPlaying) return;
+            this.isPlaying = false;
+            this.settings.enabled = false;
+            this.playRequestId++;
+            this.stopAllChannels();
+            console.error('Error al reproducir el pad base:', error);
+            if (typeof showNotification === 'function') {
+                showNotification('⚠️ No se pudo reproducir el audio del pad base.');
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (storageError) { /* noop */ }
+            if (typeof refreshPadMixHeader === 'function') refreshPadMixHeader();
+            if (typeof refreshPadPlayButton === 'function') refreshPadPlayButton();
         }
 
         stopChannel(channelId) {
-            if (channelId === 'BASE' && this.basePadSource) {
-                try { this.basePadSource.stop(); } catch (e) { /* noop */ }
-                try { this.basePadSource.disconnect(); } catch (e) { /* noop */ }
-                this.basePadSource = null;
+            if (channelId === 'BASE' && this.basePadAudio) {
+                this.basePadAudio.pause();
+                if (this.basePadAudio.readyState > 0) this.basePadAudio.currentTime = 0;
             }
             if (this.voices[channelId]) {
                 try { this.voices[channelId].stop(); } catch (e) { /* noop */ }
@@ -415,26 +418,24 @@
             PAD_CHANNELS.forEach((id) => this.stopChannel(id));
         }
         async play() {
-            const ctx = this.getAudioContext();
             if (this.isPlaying) return;
             if (this.stopTimeout) { clearTimeout(this.stopTimeout); this.stopTimeout = null; }
             this.isPlaying = true;
             const requestId = ++this.playRequestId;
 
             try {
-                const baseBuffer = await this.loadBasePadBuffer(ctx);
-                if (!this.isPlaying || requestId !== this.playRequestId) return;
-
                 const info = this.getToneInfo();
                 this.currentFreqs = info.freqs;
+                const ctx = this.getAudioContext();
                 const now = ctx.currentTime;
                 const vol = Math.max(0.0001, this.settings.masterVolume);
                 const fade = Math.max(0.1, this.settings.fadeIn);
                 this.masterGain.gain.cancelScheduledValues(now);
                 this.masterGain.gain.setValueAtTime(0.0001, now);
                 this.masterGain.gain.exponentialRampToValueAtTime(vol, now + fade);
+
                 if (this.settings.channels.BASE.volume > 0) {
-                    this.startBaseChannel(ctx, baseBuffer, info.tone);
+                    this.startBaseChannel(ctx, info.tone);
                 }
                 if (this.settings.layersEnabled) {
                     PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((channelId) => {
@@ -582,8 +583,8 @@
                 this.stopChannel(channelId);
             } else if (this.isPlaying && ctx && (channelId === 'BASE' || this.settings.layersEnabled)) {
                 if (channelId === 'BASE') {
-                    if (!this.basePadSource && this.basePadBuffer) {
-                        this.startBaseChannel(ctx, this.basePadBuffer, this.getToneInfo().tone);
+                    if (!this.basePadAudio || this.basePadAudio.paused) {
+                        this.startBaseChannel(ctx, this.getToneInfo().tone);
                     }
                 } else if (!this.voices[channelId]) {
                     this.startChannel(channelId, this.settings.channels[channelId].preset);
