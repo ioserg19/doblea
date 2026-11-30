@@ -123,6 +123,7 @@ const PAD_CHANNEL_INFO = {
         }
 
         syncTone() {
+            if (!this.isPlaying) return;
             const playbackRate = this.calculatePlaybackRate(this.getTone());
             Object.keys(this.audioChannels).forEach((channelId) => {
                 const state = this.audioChannels[channelId];
