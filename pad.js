@@ -20,16 +20,17 @@
     const DEFAULTS = {
         enabled: false,
         masterVolume: 0.8,
+        reverbAmount: 0.35,
         fadeIn: 2.5,
         fadeOut: 2.0,
         eqLow: 0,
         eqMid: 0,
         eqHigh: 0,
         channels: {
-            BASE:   { preset: 'pad1',   volume: 0.6 },
-            CH2:    { preset: 'pad1',   volume: 0.6 },
-            CH3:    { preset: 'pad1',   volume: 0.6 },
-            CH4:    { preset: 'pad1',   volume: 0.6 }
+            BASE:   { preset: 'pad1',   volume: 0.55 },
+            CH2:    { preset: 'pad1',   volume: 0.55 },
+            CH3:    { preset: 'pad1',   volume: 0.55 },
+            CH4:    { preset: 'pad1',   volume: 0.55 }
         }
     };
 
@@ -44,6 +45,7 @@
                 if (parsed && typeof parsed === 'object') {
                     base.enabled = !!parsed.enabled;
                     base.masterVolume = typeof parsed.masterVolume === 'number' ? parsed.masterVolume : DEFAULTS.masterVolume;
+                    base.reverbAmount = typeof parsed.reverbAmount === 'number' ? parsed.reverbAmount : DEFAULTS.reverbAmount;
                     base.fadeIn = typeof parsed.fadeIn === 'number' ? parsed.fadeIn : DEFAULTS.fadeIn;
                     base.fadeOut = typeof parsed.fadeOut === 'number' ? parsed.fadeOut : DEFAULTS.fadeOut;
                     base.eqLow = typeof parsed.eqLow === 'number' ? parsed.eqLow : DEFAULTS.eqLow;
@@ -204,6 +206,14 @@
                 this.audioCtx = new AC();
                 this.masterGain = this.audioCtx.createGain();
                 this.masterGain.gain.value = this.settings.masterVolume;
+                // --- REVERB (ConvolverNode con IR sintético) ---
+                this.reverbSend = this.audioCtx.createGain();
+                this.reverbSend.gain.value = this.settings.reverbAmount || 0.35;
+                this.convolver = this.audioCtx.createConvolver();
+                this.convolver.buffer = this.generateReverbIR();
+                this.reverbGain = this.audioCtx.createGain();
+                this.reverbGain.gain.value = this.settings.reverbAmount || 0.35;
+                // --- EQ Master ---
                 this.eqLow = this.audioCtx.createBiquadFilter();
                 this.eqLow.type = 'lowshelf';
                 this.eqLow.frequency.value = 120;
@@ -218,16 +228,39 @@
                 this.eqHigh.frequency.value = 3500;
                 this.eqHigh.gain.value = this.settings.eqHigh;
                 this.eqComp = this.audioCtx.createDynamicsCompressor();
+                // Cadenas: directo + reverb
                 this.masterGain.connect(this.eqLow);
                 this.eqLow.connect(this.eqMid);
                 this.eqMid.connect(this.eqHigh);
                 this.eqHigh.connect(this.eqComp);
                 this.eqComp.connect(this.audioCtx.destination);
+                // Reverb por send: convolver -> reverbGain -> masterGain (antes del EQ para mezclar limpio)
+                this.convolver.connect(this.reverbGain);
+                this.reverbGain.connect(this.masterGain);
             }
             if (this.audioCtx.state === 'suspended') {
                 this.audioCtx.resume();
             }
             return this.audioCtx;
+        }
+
+        generateReverbIR() {
+            const ctx = this.audioCtx;
+            const duration = 2.5; // segundos de cola de reverb
+            const length = Math.floor(ctx.sampleRate * duration);
+            const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+            for (let ch = 0; ch < 2; ch++) {
+                const data = impulse.getChannelData(ch);
+                for (let i = 0; i < length; i++) {
+                    const t = i / length;
+                    // Decay exponencial con ruido aleatorio (plato sencillo)
+                    const decay = Math.exp(-t * 4);
+                    const noise = (Math.random() * 2 - 1) * decay;
+                    // Reflexiones iniciales más marcadas
+                    data[i] = noise * (1 - t * 0.6);
+                }
+            }
+            return impulse;
         }
 
         getChannelGain(channelId) {
@@ -236,6 +269,8 @@
                 const g = ctx.createGain();
                 g.gain.value = this.settings.channels[channelId].volume;
                 g.connect(this.masterGain);
+                // Send a reverb (se mezcla con la señal directa)
+                g.connect(this.reverbSend);
                 this.channelGains[channelId] = g;
             }
             return this.channelGains[channelId];
@@ -372,6 +407,19 @@
                 if (this.eqLow) { this.eqLow.gain.cancelScheduledValues(ctx.currentTime); this.eqLow.gain.setTargetAtTime(low, ctx.currentTime, 0.05); }
                 if (this.eqMid) { this.eqMid.gain.cancelScheduledValues(ctx.currentTime); this.eqMid.gain.setTargetAtTime(mid, ctx.currentTime, 0.05); }
                 if (this.eqHigh) { this.eqHigh.gain.cancelScheduledValues(ctx.currentTime); this.eqHigh.gain.setTargetAtTime(high, ctx.currentTime, 0.05); }
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        setReverbAmount(v) {
+            this.settings.reverbAmount = Math.max(0, Math.min(1, v));
+            const ctx = this.audioCtx;
+            if (ctx && this.reverbGain) {
+                const now = ctx.currentTime;
+                this.reverbGain.gain.cancelScheduledValues(now);
+                this.reverbGain.gain.setTargetAtTime(this.settings.reverbAmount, now, 0.05);
+                this.reverbSend.gain.cancelScheduledValues(now);
+                this.reverbSend.gain.setTargetAtTime(this.settings.reverbAmount, now, 0.05);
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
@@ -527,6 +575,13 @@ function setPadMixFadeIn(s) {
 function setPadMixFadeOut(s) {
     const padMix = getPadMix();
     padMix.setFadeOut(parseFloat(s));
+}
+
+function setPadMixReverb(v) {
+    const padMix = getPadMix();
+    padMix.setReverbAmount(parseFloat(v) / 100);
+    const lbl = document.getElementById('pad-reverb-val');
+    if (lbl) lbl.innerText = `${Math.round(parseFloat(v))}%`;
 }
 
 function setPadMixEqLow(v) {

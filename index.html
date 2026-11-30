@@ -3747,6 +3747,13 @@
                     </div>
                     <div>
                         <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Reverb</label>
+                            <span id="pad-reverb-val" class="text-xs font-mono text-amber-300">35%</span>
+                        </div>
+                        <input type="range" min="0" max="100" step="5" value="35" oninput="setPadMixReverb(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
                             <label class="text-xs text-slate-300">Graves 120Hz</label>
                             <span id="pad-eq-low-val" class="text-xs font-mono text-amber-300">0 dB</span>
                         </div>
