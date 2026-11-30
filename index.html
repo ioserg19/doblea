@@ -3732,8 +3732,8 @@
             </div>
 
             <div class="pt-4 border-t border-slate-800">
-                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Dinámica y efectos</label>
-                <p class="text-[10px] text-slate-500 mb-3">Cutoff y reverb solo afectan CH2–CH4. BASE sale directo del audio del teléfono.</p>
+                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Volumen y fundidos</label>
+                <p class="text-[10px] text-slate-500 mb-3">Los cuatro pads usan audio nativo. Al poner un canal en 0%, se pausa y se libera.</p>
                 <div class="grid grid-cols-2 gap-4 mb-3">
                     <div>
                         <div class="flex justify-between mb-1">
@@ -3755,20 +3755,6 @@
                             <span id="pad-fadeout-val" class="text-xs font-mono text-amber-300">2.0</span>
                         </div>
                         <input type="range" min="1" max="10" step="0.5" value="2" oninput="setPadMixFadeOut(this.value)" class="w-full accent-amber-500 cursor-pointer">
-                    </div>
-                    <div>
-                        <div class="flex justify-between mb-1">
-                            <label class="text-xs text-slate-300">Reverb</label>
-                            <span id="pad-reverb-val" class="text-xs font-mono text-amber-300">35%</span>
-                        </div>
-                        <input type="range" min="0" max="100" step="5" value="35" oninput="setPadMixReverb(this.value)" class="w-full accent-amber-500 cursor-pointer">
-                    </div>
-                    <div>
-                        <div class="flex justify-between mb-1">
-                            <label class="text-xs text-slate-300">Cutoff</label>
-                            <span id="pad-cutoff-val" class="text-xs font-mono text-amber-300">12000 Hz</span>
-                        </div>
-                        <input type="range" min="200" max="20000" step="100" value="12000" oninput="setPadMixCutoff(this.value)" class="w-full accent-amber-500 cursor-pointer">
                     </div>
                 </div>
                 <div class="flex gap-2">
