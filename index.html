@@ -208,6 +208,19 @@
                             <button onclick="adjustScrollSpeed(1)" title="Más rápido" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold transition">🐇</button>
                         </div>
                     </div>
+
+                    <div id="pad-panel" class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800/80 flex flex-col items-center justify-between">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">🎵 Pad</span>
+                            <span id="pad-tone-badge" class="bg-amber-500/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded font-bold font-mono border border-amber-500/30">C</span>
+                        </div>
+                        <button id="pad-play-btn" onclick="togglePadMix()" title="Activar/desactivar Pad Ambiental" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-1.5 rounded-lg text-xs font-bold transition shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5 active:scale-95">
+                            <span id="pad-play-icon">▶</span> <span id="pad-play-text">Pad ON</span>
+                        </button>
+                        <button onclick="openPadSettings()" title="Abrir mezclador de Pad Ambiental" class="mt-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded text-[10px] font-bold transition active:scale-95 flex items-center gap-1 mx-auto">
+                            <span>🎛️</span> <span class="hidden sm:inline">Mixer</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div id="library-management-panel" class="space-y-3 pt-2 border-t border-slate-800">
@@ -1343,6 +1356,7 @@
             stopAutoScroll();
 
             if (tab !== 'viewer') {
+                stopPadMix();
                 const ytIframe = document.getElementById('viewer-youtube-iframe');
                 if (ytIframe) ytIframe.src = "";
                 const ytEmbed = document.getElementById('viewer-youtube-embed-container');
@@ -1783,6 +1797,7 @@
 
             startVisualMetronome(activeSong.bpm);
             renderChordChart();
+            if (window.PadMix) window.PadMix.syncTone();
             switchTab('viewer');
             window.scrollTo({ top: 0, behavior: 'instant' });
 
@@ -1901,6 +1916,7 @@
             if (viewToneBadge) viewToneBadge.innerText = "🎵 " + newTone;
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
+            if (window.PadMix) window.PadMix.syncTone();
         }
 
         function resetTranspose() {
@@ -1912,6 +1928,7 @@
             if (viewToneBadge) viewToneBadge.innerText = "🎵 " + baseTone;
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
+            if (window.PadMix) window.PadMix.syncTone();
         }
 
         function getStepsBetween(oldTone, newTone) {
@@ -3693,6 +3710,83 @@
         </div>
     </div>
 </div>
+
+<!-- ===================== PAD MIX SETTINGS MODAL ===================== -->
+<div id="pad-settings-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+            <h3 class="font-bold text-white text-sm flex items-center gap-1.5"><span>🎛️</span> LIVE MIX — Pad Ambiental</h3>
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400">Master</span>
+                <label class="relative inline-flex h-5 w-9 items-center rounded-full bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500 cursor-pointer" id="padmix-global-toggle-container">
+                    <input type="checkbox" id="padmix-global-toggle" class="peer sr-only" onchange="togglePadMixEnabled()">
+                    <div class="relative h-4 w-4 rounded-full bg-slate-300 peer-checked:bg-emerald-500 peer-checked:translate-x-5 transition-all duration-200"></div>
+                </label>
+            </div>
+        </div>
+
+        <div class="p-4 overflow-y-auto max-h-[60vh]">
+            <div class="mb-4">
+                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Canales</label>
+                <div id="padmix-channels-container" class="space-y-2"></div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-800">
+                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Dinámica y Ecualización Master</label>
+                <div class="grid grid-cols-2 gap-4 mb-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Volumen Master</label>
+                            <span id="pad-master-vol-val" class="text-xs font-mono text-amber-300">80%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="80" oninput="setPadMixMasterVolume(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Fade-In (s)</label>
+                            <span id="pad-fadein-val" class="text-xs font-mono text-amber-300">2.5</span>
+                        </div>
+                        <input type="range" min="1" max="10" step="0.5" value="2.5" oninput="setPadMixFadeIn(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Fade-Out (s)</label>
+                            <span id="pad-fadeout-val" class="text-xs font-mono text-amber-300">2.0</span>
+                        </div>
+                        <input type="range" min="1" max="10" step="0.5" value="2" oninput="setPadMixFadeOut(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Graves 120Hz</label>
+                            <span id="pad-eq-low-val" class="text-xs font-mono text-amber-300">0 dB</span>
+                        </div>
+                        <input type="range" min="-12" max="12" step="1" value="0" oninput="setPadMixEqLow(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Medios 850Hz</label>
+                            <span id="pad-eq-mid-val" class="text-xs font-mono text-amber-300">0 dB</span>
+                        </div>
+                        <input type="range" min="-12" max="12" step="1" value="0" oninput="setPadMixEqMid(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs text-slate-300">Agudos 3500Hz</label>
+                            <span id="pad-eq-high-val" class="text-xs font-mono text-amber-300">0 dB</span>
+                        </div>
+                        <input type="range" min="-12" max="12" step="1" value="0" oninput="setPadMixEqHigh(this.value)" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="padMixRestoreDefaults()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 rounded-lg text-xs font-semibold transition">Restaurar</button>
+                    <button onclick="closePadSettings()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 py-1.5 rounded-lg text-xs font-bold transition shadow-md shadow-amber-500/20">Listo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="pad.js"></script>
 
 </body>
 </html>

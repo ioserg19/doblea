@@ -1,0 +1,578 @@
+/* ==========================================================================
+   Doble A — Live Pad Mix (Colchón Ambiental / Worship Pad)
+   Motor de síntesis 100% Web Audio API · Sin archivos de audio externos
+   ========================================================================== */
+(function () {
+    'use strict';
+
+    const STORAGE_KEY = 'doblea_padmix_settings';
+    const PAD_CHANNELS = ['BASE', 'CH2', 'CH3', 'CH4'];
+
+    const PRESET_DEFS = [
+        { id: 'pad1',   name: 'Pad 1 (Padrão)' },
+        { id: 'shimmer', name: 'Pad Shimmer' },
+        { id: 'analog', name: 'Analog Pad' },
+        { id: 'worship', name: 'Worship Pad' },
+        { id: 'strings', name: 'Warm Strings' },
+        { id: 'sub',    name: 'Deep Sub Bass' }
+    ];
+
+    const DEFAULTS = {
+        enabled: false,
+        masterVolume: 0.8,
+        fadeIn: 2.5,
+        fadeOut: 2.0,
+        eqLow: 0,
+        eqMid: 0,
+        eqHigh: 0,
+        channels: {
+            BASE:   { preset: 'pad1',   volume: 0.6 },
+            CH2:    { preset: 'pad1',   volume: 0.6 },
+            CH3:    { preset: 'pad1',   volume: 0.6 },
+            CH4:    { preset: 'pad1',   volume: 0.6 }
+        }
+    };
+
+    const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+    function loadSettings() {
+        const base = JSON.parse(JSON.stringify(DEFAULTS));
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    base.enabled = !!parsed.enabled;
+                    base.masterVolume = typeof parsed.masterVolume === 'number' ? parsed.masterVolume : DEFAULTS.masterVolume;
+                    base.fadeIn = typeof parsed.fadeIn === 'number' ? parsed.fadeIn : DEFAULTS.fadeIn;
+                    base.fadeOut = typeof parsed.fadeOut === 'number' ? parsed.fadeOut : DEFAULTS.fadeOut;
+                    base.eqLow = typeof parsed.eqLow === 'number' ? parsed.eqLow : DEFAULTS.eqLow;
+                    base.eqMid = typeof parsed.eqMid === 'number' ? parsed.eqMid : DEFAULTS.eqMid;
+                    base.eqHigh = typeof parsed.eqHigh === 'number' ? parsed.eqHigh : DEFAULTS.eqHigh;
+                    if (parsed.channels && typeof parsed.channels === 'object') {
+                        Object.keys(base.channels).forEach((id) => {
+                            if (parsed.channels[id]) base.channels[id] = Object.assign({}, base.channels[id], parsed.channels[id]);
+                        });
+                    }
+                }
+            }
+        } catch (e) { /* usa defaults */ }
+        return base;
+    }
+
+    class PadVoice {
+        constructor(ctx, destination, presetId, freqs) {
+            this.ctx = ctx;
+            this.destination = destination;
+            this.presetId = presetId;
+            this.freqs = freqs.slice();
+            this.sourceOscs = [];
+            this.filter = null;
+            this.gainNode = null;
+            this.lfo = null;
+            this.lfoGain = null;
+
+            const filter = ctx.createBiquadFilter();
+            let type = 'lowpass';
+            let freq = 650;
+            let q = 0.8;
+            let lfoFreq = 0;
+            let lfoDepth = 0;
+
+            if (presetId === 'pad1') { type = 'lowpass'; freq = 650; q = 0.8; lfoFreq = 0.06; lfoDepth = 40; }
+            else if (presetId === 'shimmer') { type = 'lowpass'; freq = 2400; q = 0.7; lfoFreq = 0.04; lfoDepth = 900; }
+            else if (presetId === 'analog') { type = 'lowpass'; freq = 580; q = 2.5; lfoFreq = 0; lfoDepth = 0; }
+            else if (presetId === 'worship') { type = 'lowpass'; freq = 880; q = 0.9; lfoFreq = 0.12; lfoDepth = 260; }
+            else if (presetId === 'strings') { type = 'lowpass'; freq = 1150; q = 0.8; lfoFreq = 0.05; lfoDepth = 120; }
+            else if (presetId === 'sub') { type = 'lowpass'; freq = 280; q = 0.8; lfoFreq = 0; lfoDepth = 0; }
+
+            filter.type = type;
+            filter.frequency.value = freq;
+            filter.Q.value = q;
+            const gainNode = ctx.createGain();
+            gainNode.gain.value = 0.9;
+            filter.connect(gainNode);
+            gainNode.connect(destination);
+            this.filter = filter;
+            this.gainNode = gainNode;
+
+            if (lfoFreq > 0) {
+                const lfo = ctx.createOscillator();
+                lfo.type = 'sine';
+                lfo.frequency.value = lfoFreq;
+                const lfoGain = ctx.createGain();
+                lfoGain.gain.value = lfoDepth;
+                lfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+                this.lfo = lfo;
+                this.lfoGain = lfoGain;
+            }
+        }
+        addOsc(type, freq, vol, detune) {
+            const ctx = this.ctx;
+            const osc = ctx.createOscillator();
+            osc.type = type;
+            osc.frequency.value = freq;
+            if (detune) osc.detune.value = detune;
+            const g = ctx.createGain();
+            g.gain.value = vol;
+            osc.connect(g);
+            g.connect(this.filter);
+            osc.start();
+            this.sourceOscs.push(osc);
+        }
+
+        start() {
+            const f = this.freqs;
+            switch (this.presetId) {
+                case 'pad1': {
+                    for (let i = 0; i < f.length; i++) {
+                        const base = f[i];
+                        this.addOsc('triangle', base * 2, 0.12);
+                        this.addOsc('triangle', base, 0.30);
+                        this.addOsc('sine', base / 2, 0.14);
+                    }
+                    break;
+                }
+                case 'shimmer': {
+                    const base = f[0] || 440;
+                    [12, 19, 24, 26].forEach((semi) => this.addOsc('sine', base * Math.pow(2, semi / 12), 0.10));
+                    break;
+                }
+                case 'analog': {
+                    const base = f[0] || 440;
+                    this.addOsc('sawtooth', base, 0.22, -6);
+                    this.addOsc('sawtooth', base, 0.22, 6);
+                    this.addOsc('sawtooth', base * 2, 0.10, -6);
+                    this.addOsc('sawtooth', base * 2, 0.10, 6);
+                    break;
+                }
+                case 'worship': {
+                    const base = f[0] || 440;
+                    [0.5, 1, 1.5, 2, 2.12].forEach((ratio) => this.addOsc('sine', base * ratio, 0.16));
+                    break;
+                }
+                case 'strings': {
+                    const base = f[0] || 440;
+                    this.addOsc('sawtooth', base, 0.14);
+                    this.addOsc('triangle', base * 1.5, 0.12);
+                    this.addOsc('triangle', base * 2, 0.12);
+                    this.addOsc('triangle', base * 2.5, 0.08);
+                    break;
+                }
+                case 'sub': {
+                    const base = f[0] || 440;
+                    this.addOsc('sine', base / 2, 0.45);
+                    this.addOsc('sine', base / 4, 0.30);
+                    break;
+                }
+            }
+        }
+
+        stop() {
+            this.sourceOscs.forEach((o) => { try { o.stop(); } catch (e) {} try { o.disconnect(); } catch (e) {} });
+            this.sourceOscs = [];
+            if (this.lfo) { try { this.lfo.stop(); } catch (e) {} try { this.lfo.disconnect(); } catch (e) {} this.lfo = null; }
+            try { this.filter.disconnect(); } catch (e) {}
+            try { this.gainNode.disconnect(); } catch (e) {}
+        }
+    }
+
+    class PadSynth {
+        constructor() {
+            this.settings = loadSettings();
+            this.isPlaying = false;
+            this.audioCtx = null;
+            this.masterGain = null;
+            this.eqLow = null;
+            this.eqMid = null;
+            this.eqHigh = null;
+            this.eqComp = null;
+            this.channelGains = {};
+            this.voices = {};
+            this.currentFreqs = [];
+            this.stopTimeout = null;
+        }
+
+        getSettings() { return this.settings; }
+
+        getMixEnabled() { return !!this.settings.enabled; }
+
+        getAudioContext() {
+            if (!this.audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                this.audioCtx = new AC();
+                this.masterGain = this.audioCtx.createGain();
+                this.masterGain.gain.value = this.settings.masterVolume;
+                this.eqLow = this.audioCtx.createBiquadFilter();
+                this.eqLow.type = 'lowshelf';
+                this.eqLow.frequency.value = 120;
+                this.eqLow.gain.value = this.settings.eqLow;
+                this.eqMid = this.audioCtx.createBiquadFilter();
+                this.eqMid.type = 'peaking';
+                this.eqMid.frequency.value = 850;
+                this.eqMid.Q.value = 1;
+                this.eqMid.gain.value = this.settings.eqMid;
+                this.eqHigh = this.audioCtx.createBiquadFilter();
+                this.eqHigh.type = 'highshelf';
+                this.eqHigh.frequency.value = 3500;
+                this.eqHigh.gain.value = this.settings.eqHigh;
+                this.eqComp = this.audioCtx.createDynamicsCompressor();
+                this.masterGain.connect(this.eqLow);
+                this.eqLow.connect(this.eqMid);
+                this.eqMid.connect(this.eqHigh);
+                this.eqHigh.connect(this.eqComp);
+                this.eqComp.connect(this.audioCtx.destination);
+            }
+            if (this.audioCtx.state === 'suspended') {
+                this.audioCtx.resume();
+            }
+            return this.audioCtx;
+        }
+
+        getChannelGain(channelId) {
+            const ctx = this.getAudioContext();
+            if (!this.channelGains[channelId]) {
+                const g = ctx.createGain();
+                g.gain.value = this.settings.channels[channelId].volume;
+                g.connect(this.masterGain);
+                this.channelGains[channelId] = g;
+            }
+            return this.channelGains[channelId];
+        }
+
+        getToneInfo() {
+            let tone = '';
+            const label = document.getElementById('current-tone-label');
+            if (label) tone = (label.innerText || '').trim();
+            tone = tone || this.settings.lastTone || 'C';
+            const isMinor = /m$/.test(tone) && !/maj/.test(tone);
+            const clean = normalizeNote(String(tone).replace(/m$/, '').replace(/maj.*$/, ''));
+            const idx = (typeof chromaticScale !== 'undefined') ? chromaticScale.indexOf(clean) : -1;
+            const rootMidi = 60 + (idx === -1 ? 0 : idx);
+            const minor = isMinor;
+            const chord = minor ? [rootMidi, rootMidi + 3, rootMidi + 7] : [rootMidi, rootMidi + 4, rootMidi + 7];
+            chord.push(minor ? rootMidi + 10 : rootMidi + 7);
+            const freqs = chord.map((m) => midiToFreq(m));
+            return { tone, isMinor, freqs: freqs };
+        }
+
+        syncTone() {
+            const info = this.getToneInfo();
+            this.currentFreqs = info.freqs;
+            if (this.isPlaying) {
+                PAD_CHANNELS.forEach((id) => this.startChannel(id, this.settings.channels[id].preset));
+            }
+        }
+
+        startChannel(channelId, presetId) {
+            const ctx = this.getAudioContext();
+            const dest = this.getChannelGain(channelId);
+            const voice = new PadVoice(ctx, dest, presetId, this.currentFreqs);
+            voice.start();
+            this.voices[channelId] = voice;
+        }
+
+        stopChannel(channelId) {
+            if (this.voices[channelId]) {
+                try { this.voices[channelId].stop(); } catch (e) { /* noop */ }
+                this.voices[channelId] = null;
+            }
+        }
+
+        stopAllChannels() {
+            PAD_CHANNELS.forEach((id) => this.stopChannel(id));
+        }
+        play() {
+            const ctx = this.getAudioContext();
+            if (this.isPlaying) return;
+            if (this.stopTimeout) { clearTimeout(this.stopTimeout); this.stopTimeout = null; }
+            this.isPlaying = true;
+            this.currentFreqs = this.getToneInfo().freqs;
+
+            const now = ctx.currentTime;
+            const vol = Math.max(0.0001, this.settings.masterVolume);
+            const fade = Math.max(0.1, this.settings.fadeIn);
+
+            try {
+                this.masterGain.gain.cancelScheduledValues(now);
+                this.masterGain.gain.setValueAtTime(0.0001, now);
+                this.masterGain.gain.exponentialRampToValueAtTime(vol, now + fade);
+            } catch (e) { /* noop */ }
+
+            PAD_CHANNELS.forEach((channelId) => {
+                const channel = this.settings.channels[channelId];
+                const dest = this.getChannelGain(channelId);
+                const voice = new PadVoice(ctx, dest, channel.preset, this.currentFreqs);
+                voice.start();
+                this.voices[channelId] = voice;
+            });
+        }
+
+        stop() {
+            if (!this.isPlaying) return;
+            this.isPlaying = false;
+            const ctx = this.audioCtx;
+            const now = ctx ? ctx.currentTime : 0;
+            const fade = Math.max(0.1, this.settings.fadeOut);
+            try {
+                this.masterGain.gain.cancelScheduledValues(now);
+                this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+                this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+            } catch (e) { /* noop */ }
+            const delay = (fade + 0.3) * 1000;
+            if (this.stopTimeout) clearTimeout(this.stopTimeout);
+            this.stopTimeout = setTimeout(() => {
+                this.stopAllChannels();
+                this.stopTimeout = null;
+            }, delay);
+        }
+
+        toggle() {
+            if (this.isPlaying) { this.stop(); return false; }
+            this.play();
+            return true;
+        }
+
+        setMixEnabled(on) {
+            this.settings.enabled = !!on;
+            if (on) { this.play(); } else { this.stop(); }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+            return this.settings.enabled;
+        }
+
+
+        setMasterVolume(v) {
+            this.settings.masterVolume = Math.max(0, Math.min(1, v));
+            const ctx = this.audioCtx;
+            if (ctx && this.masterGain) {
+                const now = ctx.currentTime;
+                this.masterGain.gain.cancelScheduledValues(now);
+                this.masterGain.gain.setTargetAtTime(this.settings.masterVolume, now, 0.05);
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        setFadeIn(s) {
+            this.settings.fadeIn = Math.max(0.1, s);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        setFadeOut(s) {
+            this.settings.fadeOut = Math.max(0.1, s);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        setEq(low, mid, high) {
+            this.settings.eqLow = low;
+            this.settings.eqMid = mid;
+            this.settings.eqHigh = high;
+            const ctx = this.audioCtx;
+            if (ctx) {
+                if (this.eqLow) { this.eqLow.gain.cancelScheduledValues(ctx.currentTime); this.eqLow.gain.setTargetAtTime(low, ctx.currentTime, 0.05); }
+                if (this.eqMid) { this.eqMid.gain.cancelScheduledValues(ctx.currentTime); this.eqMid.gain.setTargetAtTime(mid, ctx.currentTime, 0.05); }
+                if (this.eqHigh) { this.eqHigh.gain.cancelScheduledValues(ctx.currentTime); this.eqHigh.gain.setTargetAtTime(high, ctx.currentTime, 0.05); }
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        getChannelConfig(channelId) {
+            const ch = this.settings.channels[channelId];
+            return { preset: ch.preset, volume: ch.volume };
+        }
+
+        setChannelVolume(channelId, v) {
+            const val = Math.max(0, Math.min(1, v));
+            this.settings.channels[channelId].volume = val;
+            const ctx = this.audioCtx;
+            const g = this.channelGains[channelId];
+            if (ctx && g) {
+                const now = ctx.currentTime;
+                g.gain.cancelScheduledValues(now);
+                g.gain.setTargetAtTime(val, now, 0.02);
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        setChannelPreset(channelId, presetId) {
+            this.settings.channels[channelId].preset = presetId;
+            this.stopChannel(channelId);
+            if (this.isPlaying) {
+                const ctx = this.getAudioContext();
+                const dest = this.getChannelGain(channelId);
+                const voice = new PadVoice(ctx, dest, presetId, this.currentFreqs);
+                voice.start();
+                this.voices[channelId] = voice;
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
+        restoreDefaults() {
+            this.settings = JSON.parse(JSON.stringify(DEFAULTS));
+            this.stop();
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+    }
+
+    window.PadSynth = PadSynth;
+    window.PadMix = new PadSynth();
+})();
+
+// ======================= API GLOBAL DEL MÓDULO PAD MIX =======================
+
+const PRESET_OPTIONS = [
+    { id: 'pad1',   name: 'Pad 1 (Padrão)' },
+    { id: 'shimmer', name: 'Pad Shimmer' },
+    { id: 'analog', name: 'Analog Pad' },
+    { id: 'worship', name: 'Worship Pad' },
+    { id: 'strings', name: 'Warm Strings' },
+    { id: 'sub',    name: 'Deep Sub Bass' }
+];
+
+function getPadMix() { return window.PadMix; }
+
+function togglePadMix() {
+    const padMix = getPadMix();
+    const on = padMix.toggle();
+    refreshPadPlayButton();
+    return on;
+}
+
+function togglePadMixEnabled() {
+    const padMix = getPadMix();
+    const on = !padMix.getMixEnabled();
+    padMix.setMixEnabled(on);
+    refreshPadMixHeader();
+    refreshPadPlayButton();
+}
+
+function stopPadMix() {
+    const padMix = getPadMix();
+    padMix.stop();
+    refreshPadPlayButton();
+}
+
+function openPadSettings() {
+    const modal = document.getElementById('pad-settings-modal');
+    if (modal) modal.classList.remove('hidden');
+    renderPadMixChannels();
+    syncPadMixHeaderUI();
+}
+
+function closePadSettings() {
+    const modal = document.getElementById('pad-settings-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function renderPadMixChannels() {
+    const container = document.getElementById('padmix-channels-container');
+    if (!container) return;
+    container.innerHTML = '';
+    const padMix = getPadMix();
+    ['BASE', 'CH2', 'CH3', 'CH4'].forEach((channelId) => {
+        const config = padMix.getChannelConfig(channelId);
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-2';
+        card.innerHTML = `
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-amber-300 font-mono tracking-wider">${channelId}</span>
+                <span id="pad-channel-vol-label_${channelId}" class="text-[10px] font-mono font-bold text-slate-300">${Math.round(config.volume * 100)}%</span>
+            </div>
+            <select id="pad-channel-preset_${channelId}" onchange="setPadChannelPreset('${channelId}', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono text-xs focus:border-amber-500 focus:outline-none">
+                ${PRESET_OPTIONS.map((p) => `<option value="${p.id}" ${p.id === config.preset ? 'selected' : ''}>${p.name}</option>`).join('')}
+            </select>
+            <div class="flex items-center gap-2">
+                <input type="range" id="pad-channel-volume_${channelId}" min="0" max="100" value="${Math.round(config.volume * 100)}" oninput="setPadChannelVolume('${channelId}', this.value / 100)" class="flex-1 accent-amber-500 cursor-pointer">
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+
+function setPadChannelVolume(channelId, v) {
+    const padMix = getPadMix();
+    padMix.setChannelVolume(channelId, v);
+    const label = document.getElementById(`pad-channel-vol-label_${channelId}`);
+    if (label) label.innerText = `${Math.round(v * 100)}%`;
+}
+
+function setPadChannelPreset(channelId, presetId) {
+    const padMix = getPadMix();
+    padMix.setChannelPreset(channelId, presetId);
+    renderPadMixChannels();
+}
+
+function setPadMixMasterVolume(v) {
+    const padMix = getPadMix();
+    padMix.setMasterVolume(parseFloat(v));
+}
+
+function setPadMixFadeIn(s) {
+    const padMix = getPadMix();
+    padMix.setFadeIn(parseFloat(s));
+}
+
+function setPadMixFadeOut(s) {
+    const padMix = getPadMix();
+    padMix.setFadeOut(parseFloat(s));
+}
+
+function setPadMixEqLow(v) {
+    const padMix = getPadMix();
+    padMix.setEq(parseFloat(v), padMix.settings.eqMid, padMix.settings.eqHigh);
+}
+
+function setPadMixEqMid(v) {
+    const padMix = getPadMix();
+    padMix.setEq(padMix.settings.eqLow, parseFloat(v), padMix.settings.eqHigh);
+}
+
+function setPadMixEqHigh(v) {
+    const padMix = getPadMix();
+    padMix.setEq(padMix.settings.eqLow, padMix.settings.eqMid, parseFloat(v));
+}
+
+function padMixRestoreDefaults() {
+    const padMix = getPadMix();
+    padMix.restoreDefaults();
+    renderPadMixChannels();
+    syncPadMixHeaderUI();
+    refreshPadPlayButton();
+}
+
+function refreshPadPlayButton() {
+    const btn = document.getElementById('pad-play-btn');
+    const icon = document.getElementById('pad-play-icon');
+    const text = document.getElementById('pad-play-text');
+    const padMix = getPadMix();
+    const on = padMix.isPlaying;
+    if (btn) {
+        if (on) {
+            btn.className = 'w-full bg-red-600 hover:bg-red-500 text-white py-2 rounded-lg text-xs font-bold transition shadow-lg shadow-red-600/30 flex items-center justify-center gap-1.5';
+        } else {
+            btn.className = 'w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-2 rounded-lg text-xs font-bold transition shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5';
+        }
+    }
+    if (icon) icon.innerText = on ? '⏹' : '▶';
+    if (text) text.innerText = on ? 'Pad OFF' : 'Pad ON';
+}
+
+function refreshPadMixHeader() {
+    const toggle = document.getElementById('padmix-global-toggle');
+    if (toggle) {
+        const padMix = getPadMix();
+        toggle.checked = padMix.getMixEnabled();
+        if (toggle.checked) {
+            toggle.className = 'relative inline-flex h-6 w-12 items-center rounded-full bg-emerald-500 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/40';
+        } else {
+            toggle.className = 'relative inline-flex h-6 w-12 items-center rounded-full bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500';
+        }
+    }
+}
+
+function syncPadMixHeaderUI() {
+    refreshPadMixHeader();
+}
+
+
