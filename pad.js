@@ -69,7 +69,7 @@ const PAD_CHANNEL_INFO = {
         settings.fadeIn = Math.max(0.1, settings.fadeIn);
         settings.fadeOut = Math.max(0.1, settings.fadeOut);
         PAD_CHANNELS.forEach((id) => {
-            const maxVolume = id === 'BASE' ? 1 : 0.1;
+            const maxVolume = id === 'BASE' ? 1 : 0.5;
             settings.channels[id].volume = Math.max(0, Math.min(maxVolume, settings.channels[id].volume));
         });
         return settings;
@@ -460,7 +460,7 @@ const PAD_CHANNEL_INFO = {
         }
 
         setChannelVolume(channelId, volume) {
-            const maxVolume = channelId === 'BASE' ? 1 : 0.1;
+            const maxVolume = channelId === 'BASE' ? 1 : 0.5;
             const value = Math.max(0, Math.min(maxVolume, volume));
             this.settings.channels[channelId].volume = value;
             if (value === 0) {
@@ -529,11 +529,24 @@ function openPadSettings() {
     if (modal) modal.classList.remove('hidden');
     renderPadMixChannels();
     syncPadMixHeaderUI();
+    const currentState = window.history.state;
+    if (!currentState || !currentState.padMixer) {
+        const nextState = currentState && typeof currentState === 'object'
+            ? Object.assign({}, currentState)
+            : {};
+        nextState.padMixer = true;
+        window.history.pushState(nextState, '', window.location.href);
+    }
 }
 
 function closePadSettings() {
     const modal = document.getElementById('pad-settings-modal');
-    if (modal) modal.classList.add('hidden');
+    if (!modal || modal.classList.contains('hidden')) return;
+    if (window.history.state && window.history.state.padMixer) {
+        window.history.back();
+    } else {
+        modal.classList.add('hidden');
+    }
 }
 
 function renderPadMixChannels() {
@@ -543,7 +556,7 @@ function renderPadMixChannels() {
     const padMix = getPadMix();
     Object.keys(PAD_CHANNEL_INFO).forEach((channelId) => {
         const config = padMix.getChannelConfig(channelId);
-        const volumeLimit = channelId === 'BASE' ? 100 : 10;
+        const volumeLimit = channelId === 'BASE' ? 100 : 50;
         const card = document.createElement('div');
         card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-2';
         card.innerHTML = `

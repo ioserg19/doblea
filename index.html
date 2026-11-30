@@ -3301,6 +3301,20 @@
 
         window.addEventListener('popstate', (event) => {
             document.getElementById('quick-lyrics-modal').classList.add('hidden');
+            const padMixer = document.getElementById('pad-settings-modal');
+            if (padMixer && !padMixer.classList.contains('hidden') &&
+                !(event.state && event.state.padMixer)) {
+                padMixer.classList.add('hidden');
+                return;
+            }
+            if (event.state && event.state.padMixer) {
+                if (padMixer) {
+                    padMixer.classList.remove('hidden');
+                    renderPadMixChannels();
+                    syncPadMixHeaderUI();
+                }
+                return;
+            }
             if (event.state && event.state.tab) {
                 switchTab(event.state.tab, true);
             } else {
