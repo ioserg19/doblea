@@ -554,19 +554,15 @@ function padMixRestoreDefaults() {
 
 function refreshPadPlayButton() {
     const btn = document.getElementById('pad-play-btn');
-    const icon = document.getElementById('pad-play-icon');
-    const text = document.getElementById('pad-play-text');
     const padMix = getPadMix();
     const on = padMix.isPlaying;
     if (btn) {
         if (on) {
-            btn.className = 'w-full bg-red-600 hover:bg-red-500 text-white py-2 rounded-lg text-xs font-bold transition shadow-lg shadow-red-600/30 flex items-center justify-center gap-1.5';
+            btn.className = 'w-6 h-6 rounded bg-red-600 text-white text-[10px] font-bold flex items-center justify-center transition active:scale-95 shadow-lg shadow-red-600/40 hover:shadow-red-600/60';
         } else {
-            btn.className = 'w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-2 rounded-lg text-xs font-bold transition shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5';
+            btn.className = 'w-6 h-6 rounded bg-amber-500 text-slate-950 text-[10px] font-bold flex items-center justify-center transition active:scale-95 shadow-sm hover:shadow-amber-500/40';
         }
     }
-    if (icon) icon.innerText = on ? '⏹' : '▶';
-    if (text) text.innerText = on ? 'Pad OFF' : 'Pad ON';
 }
 
 function refreshPadMixHeader() {
