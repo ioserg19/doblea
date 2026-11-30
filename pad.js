@@ -8,6 +8,8 @@
     const STORAGE_KEY = 'doblea_padmix_settings';
     const PAD_CHANNELS = ['BASE', 'CH2', 'CH3', 'CH4'];
     const BASE_PAD_FILE = 'Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a';
+    const BASE_LOOP_CROSSFADE_SECONDS = 1.25;
+    const BASE_LOOP_START_MARGIN_SECONDS = 1;
 
     const PRESET_DEFS = [
         { id: 'pad1',   name: 'Pad 1 (Padrão)' },
@@ -26,9 +28,6 @@
         cutoff: 12000,
         fadeIn: 2.5,
         fadeOut: 2.0,
-        eqLow: 0,
-        eqMid: 0,
-        eqHigh: 0,
         channels: {
             BASE:   { preset: 'pad1',   volume: 0.55 },
             CH2:    { preset: 'pad1',   volume: 0.10 },
@@ -53,9 +52,6 @@
                     base.cutoff = typeof parsed.cutoff === 'number' ? parsed.cutoff : DEFAULTS.cutoff;
                     base.fadeIn = typeof parsed.fadeIn === 'number' ? parsed.fadeIn : DEFAULTS.fadeIn;
                     base.fadeOut = typeof parsed.fadeOut === 'number' ? parsed.fadeOut : DEFAULTS.fadeOut;
-                    base.eqLow = typeof parsed.eqLow === 'number' ? parsed.eqLow : DEFAULTS.eqLow;
-                    base.eqMid = typeof parsed.eqMid === 'number' ? parsed.eqMid : DEFAULTS.eqMid;
-                    base.eqHigh = typeof parsed.eqHigh === 'number' ? parsed.eqHigh : DEFAULTS.eqHigh;
                     if (parsed.channels && typeof parsed.channels === 'object') {
                         Object.keys(base.channels).forEach((id) => {
                             if (parsed.channels[id]) base.channels[id] = Object.assign({}, base.channels[id], parsed.channels[id]);
@@ -200,17 +196,19 @@
             this.isPlaying = false;
             this.audioCtx = null;
             this.masterGain = null;
-            this.eqLow = null;
-            this.eqMid = null;
-            this.eqHigh = null;
-            this.eqComp = null;
+            this.masterCompressor = null;
             this.channelGains = {};
             this.voices = {};
             this.currentFreqs = [];
             this.stopTimeout = null;
             this.basePadAudio = null;
+            this.basePadNextAudio = null;
             this.baseFadeInterval = null;
             this.baseFadeGeneration = 0;
+            this.baseLoopCheckInterval = null;
+            this.baseLoopFadeInterval = null;
+            this.baseLoopFadeGeneration = 0;
+            this.baseLoopCrossfading = false;
             this.playRequestId = 0;
         }
 
@@ -236,28 +234,11 @@
                 this.cutoffFilter.type = 'lowpass';
                 this.cutoffFilter.frequency.value = this.settings.cutoff;
                 this.cutoffFilter.Q.value = 1;
-                // --- EQ Master ---
-                this.eqLow = this.audioCtx.createBiquadFilter();
-                this.eqLow.type = 'lowshelf';
-                this.eqLow.frequency.value = 120;
-                this.eqLow.gain.value = this.settings.eqLow;
-                this.eqMid = this.audioCtx.createBiquadFilter();
-                this.eqMid.type = 'peaking';
-                this.eqMid.frequency.value = 850;
-                this.eqMid.Q.value = 1;
-                this.eqMid.gain.value = this.settings.eqMid;
-                this.eqHigh = this.audioCtx.createBiquadFilter();
-                this.eqHigh.type = 'highshelf';
-                this.eqHigh.frequency.value = 3500;
-                this.eqHigh.gain.value = this.settings.eqHigh;
-                this.eqComp = this.audioCtx.createDynamicsCompressor();
-                // Cadenas: masterGain -> cutoff -> EQ -> comp -> destination
+                this.masterCompressor = this.audioCtx.createDynamicsCompressor();
+                // Cadena: masterGain -> cutoff -> compresor -> destination
                 this.masterGain.connect(this.cutoffFilter);
-                this.cutoffFilter.connect(this.eqLow);
-                this.eqLow.connect(this.eqMid);
-                this.eqMid.connect(this.eqHigh);
-                this.eqHigh.connect(this.eqComp);
-                this.eqComp.connect(this.audioCtx.destination);
+                this.cutoffFilter.connect(this.masterCompressor);
+                this.masterCompressor.connect(this.audioCtx.destination);
                 // Reverb por send: convolver -> reverbGain -> masterGain (antes del cutoff para mezclar limpio)
                 this.convolver.connect(this.reverbGain);
                 this.reverbGain.connect(this.masterGain);
@@ -362,29 +343,127 @@
 
         startBaseChannel(tone) {
             if (!this.basePadAudio) {
-                const url = new URL(`pads/${BASE_PAD_FILE}`, document.baseURI);
-                const audio = new Audio(url.href);
-                audio.loop = true;
-                audio.preload = 'auto';
-                audio.playsInline = true;
-                audio.preservesPitch = false;
-                if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = false;
-                audio.addEventListener('error', () => {
-                    this.handleBasePadPlaybackError(new Error('No se pudo reproducir el archivo M4A del pad base.'));
-                });
-                this.basePadAudio = audio;
+                this.basePadAudio = this.createBasePadAudio();
             }
+            if (!this.basePadNextAudio) this.basePadNextAudio = this.createBasePadAudio();
 
             const audio = this.basePadAudio;
-            audio.playbackRate = this.calculatePadPlaybackRate(tone);
-            if (!audio.paused) audio.pause();
-            if (audio.readyState > 0) audio.currentTime = 0;
+            this.clearBaseLoopTimers();
+            [this.basePadAudio, this.basePadNextAudio].forEach((padAudio) => {
+                padAudio.playbackRate = this.calculatePadPlaybackRate(tone);
+                padAudio.loop = false;
+                padAudio.pause();
+                if (padAudio.readyState > 0) padAudio.currentTime = 0;
+                padAudio.volume = 0;
+            });
             this.fadeBaseAudio(0, 0);
             const playPromise = audio.play();
             if (playPromise && typeof playPromise.catch === 'function') {
                 playPromise.catch((error) => this.handleBasePadPlaybackError(error));
             }
             this.fadeBaseAudio(this.getBaseTargetVolume(), this.settings.fadeIn);
+            this.baseLoopCheckInterval = setInterval(() => this.checkBaseLoop(), 100);
+        }
+
+        createBasePadAudio() {
+            const url = new URL(`pads/${BASE_PAD_FILE}`, document.baseURI);
+            const audio = new Audio(url.href);
+            audio.loop = false;
+            audio.preload = 'auto';
+            audio.playsInline = true;
+            audio.preservesPitch = false;
+            if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = false;
+            audio.addEventListener('error', () => {
+                this.handleBasePadPlaybackError(new Error('No se pudo reproducir el archivo M4A del pad base.'));
+            });
+            audio.addEventListener('ended', () => this.handleBasePadEnded(audio));
+            return audio;
+        }
+
+        clearBaseLoopTimers() {
+            if (this.baseLoopCheckInterval) {
+                clearInterval(this.baseLoopCheckInterval);
+                this.baseLoopCheckInterval = null;
+            }
+            if (this.baseLoopFadeInterval) {
+                clearInterval(this.baseLoopFadeInterval);
+                this.baseLoopFadeInterval = null;
+            }
+            this.baseLoopCrossfading = false;
+            this.baseLoopFadeGeneration++;
+        }
+
+        checkBaseLoop() {
+            const audio = this.basePadAudio;
+            if (!this.isPlaying || !audio || audio.paused || this.baseLoopCrossfading) return;
+            if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+            const playbackRate = Math.max(0.5, audio.playbackRate || 1);
+            const remaining = audio.duration - audio.currentTime;
+            const startAt = (BASE_LOOP_CROSSFADE_SECONDS + BASE_LOOP_START_MARGIN_SECONDS) * playbackRate;
+            if (remaining <= startAt) this.startBaseLoopCrossfade(false);
+        }
+
+        handleBasePadEnded(audio) {
+            if (this.isPlaying && audio === this.basePadAudio && !this.baseLoopCrossfading) {
+                this.startBaseLoopCrossfade(true);
+            }
+        }
+
+        startBaseLoopCrossfade(emergency) {
+            const outgoing = this.basePadAudio;
+            const incoming = this.basePadNextAudio;
+            if (!this.isPlaying || !outgoing || !incoming || this.baseLoopCrossfading) return;
+
+            this.baseLoopCrossfading = true;
+            const generation = ++this.baseLoopFadeGeneration;
+            incoming.playbackRate = outgoing.playbackRate;
+            incoming.volume = 0;
+            if (incoming.readyState > 0) incoming.currentTime = 0;
+
+            const beginFade = () => {
+                if (generation !== this.baseLoopFadeGeneration || !this.isPlaying) {
+                    incoming.pause();
+                    return;
+                }
+                if (emergency) {
+                    outgoing.pause();
+                    incoming.volume = this.getBaseTargetVolume();
+                    this.basePadAudio = incoming;
+                    this.basePadNextAudio = outgoing;
+                    this.baseLoopCrossfading = false;
+                    return;
+                }
+
+                const startedAt = Date.now();
+                this.baseLoopFadeInterval = setInterval(() => {
+                    if (generation !== this.baseLoopFadeGeneration || !this.isPlaying) return;
+                    const progress = Math.min(1, (Date.now() - startedAt) / (BASE_LOOP_CROSSFADE_SECONDS * 1000));
+                    const targetVolume = this.getBaseTargetVolume();
+                    outgoing.volume = targetVolume * (1 - progress);
+                    incoming.volume = targetVolume * progress;
+                    if (progress === 1) {
+                        clearInterval(this.baseLoopFadeInterval);
+                        this.baseLoopFadeInterval = null;
+                        outgoing.pause();
+                        if (outgoing.readyState > 0) outgoing.currentTime = 0;
+                        this.basePadAudio = incoming;
+                        this.basePadNextAudio = outgoing;
+                        this.baseLoopCrossfading = false;
+                    }
+                }, 25);
+            };
+
+            const playPromise = incoming.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+                playPromise.then(beginFade).catch((error) => {
+                    if (generation === this.baseLoopFadeGeneration && this.isPlaying) {
+                        this.baseLoopCrossfading = false;
+                        this.handleBasePadPlaybackError(error);
+                    }
+                });
+            } else {
+                beginFade();
+            }
         }
 
         getBaseTargetVolume() {
@@ -393,17 +472,20 @@
 
         fadeBaseAudio(targetVolume, durationSeconds, onComplete = null) {
             if (!this.basePadAudio) return;
+            if (targetVolume === 0) this.clearBaseLoopTimers();
             if (this.baseFadeInterval) {
                 clearInterval(this.baseFadeInterval);
                 this.baseFadeInterval = null;
             }
             const generation = ++this.baseFadeGeneration;
-            const audio = this.basePadAudio;
-            const startVolume = audio.volume;
             const target = Math.max(0, Math.min(1, targetVolume));
+            const audios = target === 0
+                ? [this.basePadAudio, this.basePadNextAudio].filter((audio) => audio && !audio.paused)
+                : [this.basePadAudio];
+            const startVolumes = audios.map((audio) => audio.volume);
             const durationMs = Math.max(0, durationSeconds * 1000);
             if (durationMs === 0) {
-                audio.volume = target;
+                audios.forEach((audio) => { audio.volume = target; });
                 if (onComplete) onComplete();
                 return;
             }
@@ -412,7 +494,9 @@
             this.baseFadeInterval = setInterval(() => {
                 if (generation !== this.baseFadeGeneration) return;
                 const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
-                audio.volume = startVolume + (target - startVolume) * progress;
+                audios.forEach((audio, index) => {
+                    audio.volume = startVolumes[index] + (target - startVolumes[index]) * progress;
+                });
                 if (progress === 1) {
                     clearInterval(this.baseFadeInterval);
                     this.baseFadeInterval = null;
@@ -438,13 +522,18 @@
 
         stopChannel(channelId) {
             if (channelId === 'BASE' && this.basePadAudio) {
+                this.clearBaseLoopTimers();
                 if (this.baseFadeInterval) {
                     clearInterval(this.baseFadeInterval);
                     this.baseFadeInterval = null;
                 }
                 this.baseFadeGeneration++;
-                this.basePadAudio.pause();
-                if (this.basePadAudio.readyState > 0) this.basePadAudio.currentTime = 0;
+                [this.basePadAudio, this.basePadNextAudio].forEach((audio) => {
+                    if (!audio) return;
+                    audio.pause();
+                    if (audio.readyState > 0) audio.currentTime = 0;
+                    audio.volume = 0;
+                });
             }
             if (this.voices[channelId]) {
                 try { this.voices[channelId].stop(); } catch (e) { /* noop */ }
@@ -523,7 +612,9 @@
             } catch (e) { /* noop */ }
             if (this.basePadAudio && !this.basePadAudio.paused) {
                 this.fadeBaseAudio(0, fade, () => {
-                    if (this.basePadAudio) this.basePadAudio.pause();
+                    [this.basePadAudio, this.basePadNextAudio].forEach((audio) => {
+                        if (audio) audio.pause();
+                    });
                 });
             }
             const delay = (fade + 0.3) * 1000;
@@ -571,7 +662,9 @@
                 this.masterGain.gain.setTargetAtTime(this.settings.masterVolume, now, 0.05);
             }
             if (this.basePadAudio) {
-                this.fadeBaseAudio(this.getBaseTargetVolume(), 0.05);
+                if (!this.baseLoopCrossfading || !this.baseLoopFadeInterval) {
+                    this.fadeBaseAudio(this.getBaseTargetVolume(), 0.05);
+                }
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
@@ -583,19 +676,6 @@
 
         setFadeOut(s) {
             this.settings.fadeOut = Math.max(0.1, s);
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
-        }
-
-        setEq(low, mid, high) {
-            this.settings.eqLow = low;
-            this.settings.eqMid = mid;
-            this.settings.eqHigh = high;
-            const ctx = this.audioCtx;
-            if (ctx) {
-                if (this.eqLow) { this.eqLow.gain.cancelScheduledValues(ctx.currentTime); this.eqLow.gain.setTargetAtTime(low, ctx.currentTime, 0.05); }
-                if (this.eqMid) { this.eqMid.gain.cancelScheduledValues(ctx.currentTime); this.eqMid.gain.setTargetAtTime(mid, ctx.currentTime, 0.05); }
-                if (this.eqHigh) { this.eqHigh.gain.cancelScheduledValues(ctx.currentTime); this.eqHigh.gain.setTargetAtTime(high, ctx.currentTime, 0.05); }
-            }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
 
@@ -645,7 +725,9 @@
                 if (!this.basePadAudio || this.basePadAudio.paused) {
                     this.startBaseChannel(this.getToneInfo().tone);
                 } else {
-                    this.fadeBaseAudio(this.getBaseTargetVolume(), 0.05);
+                    if (!this.baseLoopCrossfading || !this.baseLoopFadeInterval) {
+                        this.fadeBaseAudio(this.getBaseTargetVolume(), 0.05);
+                    }
                 }
             } else if (this.isPlaying && ctx && this.settings.layersEnabled) {
                 if (!this.voices[channelId]) {
@@ -688,7 +770,7 @@
             toggle: () => false,
             getMixEnabled: () => false,
             syncTone: () => {},
-            settings: { enabled: false, eqLow: 0, eqMid: 0, eqHigh: 0 }
+            settings: { enabled: false }
         };
     }
 })();
@@ -823,20 +905,6 @@ function setPadMixCutoff(v) {
     if (lbl) lbl.innerText = `${Math.round(parseFloat(v))} Hz`;
 }
 
-function setPadMixEqLow(v) {
-    const padMix = getPadMix();
-    padMix.setEq(parseFloat(v), padMix.settings.eqMid, padMix.settings.eqHigh);
-}
-
-function setPadMixEqMid(v) {
-    const padMix = getPadMix();
-    padMix.setEq(padMix.settings.eqLow, parseFloat(v), padMix.settings.eqHigh);
-}
-
-function setPadMixEqHigh(v) {
-    const padMix = getPadMix();
-    padMix.setEq(padMix.settings.eqLow, padMix.settings.eqMid, parseFloat(v));
-}
 
 function padMixRestoreDefaults() {
     const padMix = getPadMix();

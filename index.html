@@ -3732,7 +3732,8 @@
             </div>
 
             <div class="pt-4 border-t border-slate-800">
-                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Dinámica y Ecualización Master</label>
+                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Dinámica y efectos</label>
+                <p class="text-[10px] text-slate-500 mb-3">Cutoff y reverb solo afectan CH2–CH4. BASE sale directo del audio del teléfono.</p>
                 <div class="grid grid-cols-2 gap-4 mb-3">
                     <div>
                         <div class="flex justify-between mb-1">
@@ -3768,27 +3769,6 @@
                             <span id="pad-cutoff-val" class="text-xs font-mono text-amber-300">12000 Hz</span>
                         </div>
                         <input type="range" min="200" max="20000" step="100" value="12000" oninput="setPadMixCutoff(this.value)" class="w-full accent-amber-500 cursor-pointer">
-                    </div>
-                    <div>
-                        <div class="flex justify-between mb-1">
-                            <label class="text-xs text-slate-300">Graves 120Hz</label>
-                            <span id="pad-eq-low-val" class="text-xs font-mono text-amber-300">0 dB</span>
-                        </div>
-                        <input type="range" min="-12" max="12" step="1" value="0" oninput="setPadMixEqLow(this.value)" class="w-full accent-amber-500 cursor-pointer">
-                    </div>
-                    <div>
-                        <div class="flex justify-between mb-1">
-                            <label class="text-xs text-slate-300">Medios 850Hz</label>
-                            <span id="pad-eq-mid-val" class="text-xs font-mono text-amber-300">0 dB</span>
-                        </div>
-                        <input type="range" min="-12" max="12" step="1" value="0" oninput="setPadMixEqMid(this.value)" class="w-full accent-amber-500 cursor-pointer">
-                    </div>
-                    <div>
-                        <div class="flex justify-between mb-1">
-                            <label class="text-xs text-slate-300">Agudos 3500Hz</label>
-                            <span id="pad-eq-high-val" class="text-xs font-mono text-amber-300">0 dB</span>
-                        </div>
-                        <input type="range" min="-12" max="12" step="1" value="0" oninput="setPadMixEqHigh(this.value)" class="w-full accent-amber-500 cursor-pointer">
                     </div>
                 </div>
                 <div class="flex gap-2">
