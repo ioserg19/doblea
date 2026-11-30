@@ -287,8 +287,9 @@
                 const g = ctx.createGain();
                 g.gain.value = this.settings.channels[channelId].volume;
                 g.connect(this.masterGain);
-                // Send a reverb (se mezcla con la señal directa)
-                g.connect(this.reverbSend);
+                if (channelId !== 'BASE') {
+                    g.connect(this.reverbSend);
+                }
                 this.channelGains[channelId] = g;
             }
             return this.channelGains[channelId];
