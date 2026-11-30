@@ -77,10 +77,14 @@
             this.presetId = presetId;
             this.freqs = freqs.slice();
             this.sourceOscs = [];
+            this.oscillatorGains = [];
             this.filter = null;
             this.gainNode = null;
             this.lfo = null;
             this.lfoGain = null;
+            this.pad1Wave = presetId === 'pad1' && typeof ctx.createPeriodicWave === 'function'
+                ? this.createPad1Wave(ctx)
+                : null;
 
             const filter = ctx.createBiquadFilter();
             let type = 'lowpass';
@@ -118,10 +122,26 @@
                 this.lfoGain = lfoGain;
             }
         }
-        addOsc(type, freq, vol, detune) {
+        createPad1Wave(ctx) {
+            const real = new Float32Array(128);
+            const imag = new Float32Array(128);
+            const triangleScale = 8 / (Math.PI * Math.PI);
+            imag[1] = 0.14;
+            for (let harmonic = 1, sign = 1; harmonic < 32; harmonic += 2, sign *= -1) {
+                const triangleAmplitude = sign * triangleScale / (harmonic * harmonic);
+                const baseHarmonic = harmonic * 2;
+                const octaveHarmonic = harmonic * 4;
+                if (baseHarmonic < imag.length) imag[baseHarmonic] += 0.30 * triangleAmplitude;
+                if (octaveHarmonic < imag.length) imag[octaveHarmonic] += 0.12 * triangleAmplitude;
+            }
+            return ctx.createPeriodicWave(real, imag, { disableNormalization: true });
+        }
+
+        addOsc(type, freq, vol, detune, periodicWave = null) {
             const ctx = this.ctx;
             const osc = ctx.createOscillator();
-            osc.type = type;
+            if (periodicWave) osc.setPeriodicWave(periodicWave);
+            else osc.type = type;
             osc.frequency.value = freq;
             if (detune) osc.detune.value = detune;
             const g = ctx.createGain();
@@ -132,6 +152,7 @@
             g.connect(this.filter);
             osc.start();
             this.sourceOscs.push(osc);
+            this.oscillatorGains.push(g);
         }
 
         start() {
@@ -140,9 +161,13 @@
                 case 'pad1': {
                     for (let i = 0; i < f.length; i++) {
                         const base = f[i];
-                        this.addOsc('triangle', base * 2, 0.12);
-                        this.addOsc('triangle', base, 0.30);
-                        this.addOsc('sine', base / 2, 0.14);
+                        if (this.pad1Wave) {
+                            this.addOsc('sine', base / 2, 1, 0, this.pad1Wave);
+                        } else {
+                            this.addOsc('triangle', base * 2, 0.12);
+                            this.addOsc('triangle', base, 0.30);
+                            this.addOsc('sine', base / 2, 0.14);
+                        }
                     }
                     break;
                 }
@@ -184,7 +209,10 @@
         stop() {
             this.sourceOscs.forEach((o) => { try { o.stop(); } catch (e) {} try { o.disconnect(); } catch (e) {} });
             this.sourceOscs = [];
+            this.oscillatorGains.forEach((gain) => { try { gain.disconnect(); } catch (e) {} });
+            this.oscillatorGains = [];
             if (this.lfo) { try { this.lfo.stop(); } catch (e) {} try { this.lfo.disconnect(); } catch (e) {} this.lfo = null; }
+            if (this.lfoGain) { try { this.lfoGain.disconnect(); } catch (e) {} this.lfoGain = null; }
             try { this.filter.disconnect(); } catch (e) {}
             try { this.gainNode.disconnect(); } catch (e) {}
         }
@@ -295,7 +323,7 @@
             const minor = isMinor;
             const chord = minor ? [rootMidi, rootMidi + 3, rootMidi + 7] : [rootMidi, rootMidi + 4, rootMidi + 7];
             chord.push(minor ? rootMidi + 10 : rootMidi + 7);
-            const freqs = chord.map((m) => midiToFreq(m));
+            const freqs = Array.from(new Set(chord)).map((m) => midiToFreq(m));
             return { tone, isMinor, freqs: freqs };
         }
 
