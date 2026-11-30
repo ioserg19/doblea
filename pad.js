@@ -415,7 +415,18 @@
     }
 
     window.PadSynth = PadSynth;
-    window.PadMix = new PadSynth();
+    try {
+        window.PadMix = new PadSynth();
+    } catch (e) {
+        console.warn('PadMix init failed:', e);
+        window.PadMix = {
+            stop: () => {},
+            toggle: () => false,
+            getMixEnabled: () => false,
+            syncTone: () => {},
+            settings: { enabled: false, eqLow: 0, eqMid: 0, eqHigh: 0 }
+        };
+    }
 })();
 
 // ======================= API GLOBAL DEL MÓDULO PAD MIX =======================

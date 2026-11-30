@@ -1356,7 +1356,7 @@
             stopAutoScroll();
 
             if (tab !== 'viewer') {
-                stopPadMix();
+                if (window.PadMix) window.PadMix.stop();
                 const ytIframe = document.getElementById('viewer-youtube-iframe');
                 if (ytIframe) ytIframe.src = "";
                 const ytEmbed = document.getElementById('viewer-youtube-embed-container');
@@ -1797,7 +1797,7 @@
 
             startVisualMetronome(activeSong.bpm);
             renderChordChart();
-            if (window.PadMix) window.PadMix.syncTone();
+            try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
             switchTab('viewer');
             window.scrollTo({ top: 0, behavior: 'instant' });
 
@@ -1916,7 +1916,7 @@
             if (viewToneBadge) viewToneBadge.innerText = "🎵 " + newTone;
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
-            if (window.PadMix) window.PadMix.syncTone();
+            try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
         }
 
         function resetTranspose() {
@@ -1928,7 +1928,7 @@
             if (viewToneBadge) viewToneBadge.innerText = "🎵 " + baseTone;
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
-            if (window.PadMix) window.PadMix.syncTone();
+            try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
         }
 
         function getStepsBetween(oldTone, newTone) {
