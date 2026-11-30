@@ -32,7 +32,10 @@
             CH2:    { preset: 'pad1',   volume: 0.55 },
             CH3:    { preset: 'pad1',   volume: 0.55 },
             CH4:    { preset: 'pad1',   volume: 0.55 }
-        }
+        },
+        // --- Configuración del archivo M4A cacheado ---
+        padFileName: 'Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a',
+        padCacheKey: 'pad_m4a_cache'
     };
 
     const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
@@ -412,6 +415,128 @@
                 this.masterGain.gain.setTargetAtTime(this.settings.masterVolume, now, 0.05);
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+window.PadMix = new PadSynth();
+    // --- PAD M4A CACHEADO Y TRANSPOsición AUTOMÁTICA ---
+    // El archivo 'Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a' se cacheará
+    // en localStorage la primera vez y se transpondrá automáticamente
+    // según el tono de la canción actual.
+
+    // Configuración inicial: intentar cargar y cachear el archivo M4A
+    (async function() {
+        try {
+            const cached = localStorage.getItem('pad_m4a_cache');
+            if (cached) {
+                // Ya tenemos el buffer cacheado en Base64
+                const ab = stringToArrayBuffer(cached);
+                const ctx = window.PadMix.getAudioContext();
+                if (ctx && ctx.decodeAudioData) {
+                    ctx.decodeAudioData(ab, function(buffer) {
+                        window.PadMix.padBuffer = buffer;
+                        window.PadMix.padIsLoaded = true;
+                    }, function(e) { console.error('Error decodificando pad M4A:', e); });
+                }
+            } else {
+                // Intentamos fetch el archivo
+                const response = await fetch('pads/Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a', { credentials: 'include' });
+                if (response.ok) {
+                    const arrayBuffer = await response.arrayBuffer();
+                    const ctx = window.PadMix.getAudioContext();
+                    ctx.decodeAudioData(arrayBuffer, function(buffer) {
+                        // Cachear en Base64 para futura uso sin red
+                        const base64 = arrayBufferToBase64(arrayBuffer);
+                        localStorage.setItem('pad_m4a_cache', base64);
+                        window.PadMix.padBuffer = buffer;
+                        window.PadMix.padIsLoaded = true;
+                    }, function(e) { console.error('Error decodificando pad M4A:', e); });
+                } else {
+                    console.warn('Archivo pad M4A no encontrado en pads/');
+                }
+            }
+        } catch (e) {
+            console.error('Error en inicialización del pad M4A:', e);
+        }
+    })();
+
+    // Helper: convierte string Base64 a ArrayBuffer
+    function stringToArrayBuffer(base64) {
+        const byteCharacters = atob(base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        return byteArray.buffer;
+    }
+
+    // Helper: convierte ArrayBuffer a Base64 (para cacheo)
+    function arrayBufferToBase64(buffer) {
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+    }
+
+    // Calcula playbackRate para transponer un archivo de tono C al tono de la canción
+    window.PadMix.calculatePadPlaybackRate = function(tone) {
+        const tones = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const intervals = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        const fromIdx = tones.indexOf('C');
+        const fileTone = tone.replace(/m$/, '').replace(/maj.*$/, '') || 'C';
+        const toIdx = tones.indexOf(fileTone);
+        const steps = (toIdx - fromIdx + 12) % 12;
+        return Math.pow(2, steps / 12);
+    };
+
+    // Reproduce el pad M4A cacheado con transposón automática
+    window.PadMix.playPadM4A = function(ctx, now, fade, vol, tone) {
+        if (!window.PadMix.padBuffer) {
+            // Si no hay archivo, fall back a síntesis habitual
+            PAD_CHANNELS.forEach((channelId) => {
+                const channel = window.PadMix.settings.channels[channelId];
+                const dest = window.PadMix.getChannelGain(channelId);
+                const voice = new PadVoice(ctx, dest, channel.preset, window.PadMix.currentFreqs);
+                voice.start();
+                window.PadMix.voices[channelId] = voice;
+            });
+            return;
+        }
+
+        // 1. Calcular playbackRate desde tono C al tono de la canción
+        const rate = window.PadMix.calculatePadPlaybackRate(tone);
+
+        // 2. Crear source node con el buffer cacheado
+        const source = ctx.createBufferSource();
+        source.buffer = window.PadMix.padBuffer;
+        source.playbackRate.value = rate;
+
+        // 3. Cadena de efectos: cutoff -> EQ -> comp (igual que los canales sintéticos)
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = window.PadMix.settings.cutoff;
+        filter.Q.value = 1;
+
+        source.connect(filter);
+        filter.connect(window.PadMix.eqLow);
+        window.PadMix.eqLow.connect(window.PadMix.eqMid);
+        window.PadMix.eqMid.connect(window.PadMix.eqHigh);
+        window.PadMix.eqHigh.connect(window.PadMix.eqComp);
+        window.PadMix.eqComp.connect(window.PadMix.masterGain);
+
+        // 4. Ganancia
+        const gain = ctx.createGain();
+        gain.gain.value = vol;
+        source.connect(gain);
+        gain.connect(window.PadMix.masterGain);
+
+        // 5. Empezar con fade
+        source.start(now);
+
+        // 6. Guardar referencia para posible stop
+        window.PadMix.padSource = source;
+    };
+})();
         }
 
         setFadeIn(s) {
