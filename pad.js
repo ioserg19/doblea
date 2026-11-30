@@ -326,6 +326,10 @@
         }
 
         startChannel(channelId, presetId) {
+            if (this.settings.channels[channelId].volume <= 0) {
+                this.stopChannel(channelId);
+                return;
+            }
             this.stopChannel(channelId);
             const ctx = this.getAudioContext();
             const dest = this.getChannelGain(channelId);
@@ -418,7 +422,9 @@
                 this.masterGain.gain.cancelScheduledValues(now);
                 this.masterGain.gain.setValueAtTime(0.0001, now);
                 this.masterGain.gain.exponentialRampToValueAtTime(vol, now + fade);
-                this.startBaseChannel(ctx, baseBuffer, info.tone);
+                if (this.settings.channels.BASE.volume > 0) {
+                    this.startBaseChannel(ctx, baseBuffer, info.tone);
+                }
                 PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((channelId) => {
                     this.startChannel(channelId, this.settings.channels[channelId].preset);
                 });
@@ -544,6 +550,17 @@
                 const now = ctx.currentTime;
                 g.gain.cancelScheduledValues(now);
                 g.gain.setTargetAtTime(val, now, 0.02);
+            }
+            if (val === 0) {
+                this.stopChannel(channelId);
+            } else if (this.isPlaying && ctx) {
+                if (channelId === 'BASE') {
+                    if (!this.basePadSource && this.basePadBuffer) {
+                        this.startBaseChannel(ctx, this.basePadBuffer, this.getToneInfo().tone);
+                    }
+                } else if (!this.voices[channelId]) {
+                    this.startChannel(channelId, this.settings.channels[channelId].preset);
+                }
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
