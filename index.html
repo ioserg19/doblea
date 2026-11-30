@@ -1786,6 +1786,7 @@
 
             startVisualMetronome(activeSong.bpm);
             renderChordChart();
+            try { stopPadMix(); } catch (e) {}
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
             switchTab('viewer');
             window.scrollTo({ top: 0, behavior: 'instant' });
