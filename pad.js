@@ -21,6 +21,7 @@
         enabled: false,
         masterVolume: 0.8,
         reverbAmount: 0.35,
+        cutoff: 12000,
         fadeIn: 2.5,
         fadeOut: 2.0,
         eqLow: 0,
@@ -46,6 +47,7 @@
                     base.enabled = !!parsed.enabled;
                     base.masterVolume = typeof parsed.masterVolume === 'number' ? parsed.masterVolume : DEFAULTS.masterVolume;
                     base.reverbAmount = typeof parsed.reverbAmount === 'number' ? parsed.reverbAmount : DEFAULTS.reverbAmount;
+                    base.cutoff = typeof parsed.cutoff === 'number' ? parsed.cutoff : DEFAULTS.cutoff;
                     base.fadeIn = typeof parsed.fadeIn === 'number' ? parsed.fadeIn : DEFAULTS.fadeIn;
                     base.fadeOut = typeof parsed.fadeOut === 'number' ? parsed.fadeOut : DEFAULTS.fadeOut;
                     base.eqLow = typeof parsed.eqLow === 'number' ? parsed.eqLow : DEFAULTS.eqLow;
@@ -117,11 +119,29 @@
             osc.frequency.value = freq;
             if (detune) osc.detune.value = detune;
             const g = ctx.createGain();
-            g.gain.value = vol;
+            // Fade-in ultra corto (~15ms) para evitar clics de ataque
+            g.gain.value = 0.0001;
+            g.gain.setTargetAtTime(vol, ctx.currentTime + 0.015, 0.01);
             osc.connect(g);
             g.connect(this.filter);
             osc.start();
             this.sourceOscs.push(osc);
+        }
+
+        // Limpia completamente una voz antes de crear otra (evita solapamiento/entrecortes)
+        stopChannelHard(channelId) {
+            if (this.voices[channelId]) {
+                try {
+                    this.voices[channelId].stop();
+                } catch (e) { /* noop */ }
+                this.voices[channelId] = null;
+            }
+            // También limpiar el gain del canal si existe
+            const g = this.channelGains[channelId];
+            if (g) {
+                try { g.disconnect(); } catch (e) {}
+                this.channelGains[channelId] = null;
+            }
         }
 
         start() {
@@ -213,6 +233,11 @@
                 this.convolver.buffer = this.generateReverbIR();
                 this.reverbGain = this.audioCtx.createGain();
                 this.reverbGain.gain.value = this.settings.reverbAmount || 0.35;
+                // --- FILTRO CUTOFF MASTER (Lowpass) ---
+                this.cutoffFilter = this.audioCtx.createBiquadFilter();
+                this.cutoffFilter.type = 'lowpass';
+                this.cutoffFilter.frequency.value = this.settings.cutoff;
+                this.cutoffFilter.Q.value = 1;
                 // --- EQ Master ---
                 this.eqLow = this.audioCtx.createBiquadFilter();
                 this.eqLow.type = 'lowshelf';
@@ -228,13 +253,14 @@
                 this.eqHigh.frequency.value = 3500;
                 this.eqHigh.gain.value = this.settings.eqHigh;
                 this.eqComp = this.audioCtx.createDynamicsCompressor();
-                // Cadenas: directo + reverb
-                this.masterGain.connect(this.eqLow);
+                // Cadenas: masterGain -> cutoff -> EQ -> comp -> destination
+                this.masterGain.connect(this.cutoffFilter);
+                this.cutoffFilter.connect(this.eqLow);
                 this.eqLow.connect(this.eqMid);
                 this.eqMid.connect(this.eqHigh);
                 this.eqHigh.connect(this.eqComp);
                 this.eqComp.connect(this.audioCtx.destination);
-                // Reverb por send: convolver -> reverbGain -> masterGain (antes del EQ para mezclar limpio)
+                // Reverb por send: convolver -> reverbGain -> masterGain (antes del cutoff para mezclar limpio)
                 this.convolver.connect(this.reverbGain);
                 this.reverbGain.connect(this.masterGain);
             }
@@ -424,6 +450,17 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
 
+        setCutoff(v) {
+            this.settings.cutoff = Math.max(200, Math.min(20000, v));
+            const ctx = this.audioCtx;
+            if (ctx && this.cutoffFilter) {
+                const now = ctx.currentTime;
+                this.cutoffFilter.frequency.cancelScheduledValues(now);
+                this.cutoffFilter.frequency.setTargetAtTime(this.settings.cutoff, now, 0.05);
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+        }
+
         getChannelConfig(channelId) {
             const ch = this.settings.channels[channelId];
             return { preset: ch.preset, volume: ch.volume };
@@ -444,7 +481,7 @@
 
         setChannelPreset(channelId, presetId) {
             this.settings.channels[channelId].preset = presetId;
-            this.stopChannel(channelId);
+            this.stopChannelHard(channelId);
             if (this.isPlaying) {
                 const ctx = this.getAudioContext();
                 const dest = this.getChannelGain(channelId);
@@ -584,6 +621,13 @@ function setPadMixReverb(v) {
     if (lbl) lbl.innerText = `${Math.round(parseFloat(v))}%`;
 }
 
+function setPadMixCutoff(v) {
+    const padMix = getPadMix();
+    padMix.setCutoff(parseFloat(v));
+    const lbl = document.getElementById('pad-cutoff-val');
+    if (lbl) lbl.innerText = `${Math.round(parseFloat(v))} Hz`;
+}
+
 function setPadMixEqLow(v) {
     const padMix = getPadMix();
     padMix.setEq(parseFloat(v), padMix.settings.eqMid, padMix.settings.eqHigh);
@@ -612,10 +656,11 @@ function refreshPadPlayButton() {
     const padMix = getPadMix();
     const on = padMix.isPlaying;
     if (btn) {
+        btn.innerHTML = on ? '⏹ Pad' : '🎵 Pad';
         if (on) {
-            btn.className = 'w-6 h-6 rounded bg-red-600 text-white text-[10px] font-bold flex items-center justify-center transition active:scale-95 shadow-lg shadow-red-600/40 hover:shadow-red-600/60';
+            btn.className = 'bg-red-600 hover:bg-red-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition font-bold flex items-center gap-1 shadow-lg shadow-red-600/40 shrink-0';
         } else {
-            btn.className = 'w-6 h-6 rounded bg-amber-500 text-slate-950 text-[10px] font-bold flex items-center justify-center transition active:scale-95 shadow-sm hover:shadow-amber-500/40';
+            btn.className = 'bg-slate-800 hover:bg-amber-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm shrink-0';
         }
     }
 }
