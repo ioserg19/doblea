@@ -31,9 +31,9 @@
         eqHigh: 0,
         channels: {
             BASE:   { preset: 'pad1',   volume: 0.55 },
-            CH2:    { preset: 'pad1',   volume: 0.55 },
-            CH3:    { preset: 'pad1',   volume: 0.55 },
-            CH4:    { preset: 'pad1',   volume: 0.55 }
+            CH2:    { preset: 'pad1',   volume: 0.10 },
+            CH3:    { preset: 'pad1',   volume: 0.10 },
+            CH4:    { preset: 'pad1',   volume: 0.10 }
         },
     };
 
@@ -64,6 +64,13 @@
                 }
             }
         } catch (e) { /* usa defaults */ }
+        Object.keys(base.channels).forEach((id) => {
+            const maxVolume = id === 'BASE' ? 1 : 0.1;
+            const volume = Number(base.channels[id].volume);
+            base.channels[id].volume = Number.isFinite(volume)
+                ? Math.max(0, Math.min(maxVolume, volume))
+                : DEFAULTS.channels[id].volume;
+        });
         return base;
     }
 
@@ -202,7 +209,8 @@
             this.currentFreqs = [];
             this.stopTimeout = null;
             this.basePadAudio = null;
-            this.basePadMediaSource = null;
+            this.baseFadeInterval = null;
+            this.baseFadeGeneration = 0;
             this.playRequestId = 0;
         }
 
@@ -352,7 +360,7 @@
             return Math.pow(2, semitones / 12);
         }
 
-        startBaseChannel(ctx, tone) {
+        startBaseChannel(tone) {
             if (!this.basePadAudio) {
                 const url = new URL(`pads/${BASE_PAD_FILE}`, document.baseURI);
                 const audio = new Audio(url.href);
@@ -365,18 +373,52 @@
                     this.handleBasePadPlaybackError(new Error('No se pudo reproducir el archivo M4A del pad base.'));
                 });
                 this.basePadAudio = audio;
-                this.basePadMediaSource = ctx.createMediaElementSource(audio);
-                this.basePadMediaSource.connect(this.getChannelGain('BASE'));
             }
 
             const audio = this.basePadAudio;
             audio.playbackRate = this.calculatePadPlaybackRate(tone);
             if (!audio.paused) audio.pause();
             if (audio.readyState > 0) audio.currentTime = 0;
+            this.fadeBaseAudio(0, 0);
             const playPromise = audio.play();
             if (playPromise && typeof playPromise.catch === 'function') {
                 playPromise.catch((error) => this.handleBasePadPlaybackError(error));
             }
+            this.fadeBaseAudio(this.getBaseTargetVolume(), this.settings.fadeIn);
+        }
+
+        getBaseTargetVolume() {
+            return this.settings.masterVolume * this.settings.channels.BASE.volume;
+        }
+
+        fadeBaseAudio(targetVolume, durationSeconds, onComplete = null) {
+            if (!this.basePadAudio) return;
+            if (this.baseFadeInterval) {
+                clearInterval(this.baseFadeInterval);
+                this.baseFadeInterval = null;
+            }
+            const generation = ++this.baseFadeGeneration;
+            const audio = this.basePadAudio;
+            const startVolume = audio.volume;
+            const target = Math.max(0, Math.min(1, targetVolume));
+            const durationMs = Math.max(0, durationSeconds * 1000);
+            if (durationMs === 0) {
+                audio.volume = target;
+                if (onComplete) onComplete();
+                return;
+            }
+
+            const startedAt = Date.now();
+            this.baseFadeInterval = setInterval(() => {
+                if (generation !== this.baseFadeGeneration) return;
+                const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
+                audio.volume = startVolume + (target - startVolume) * progress;
+                if (progress === 1) {
+                    clearInterval(this.baseFadeInterval);
+                    this.baseFadeInterval = null;
+                    if (onComplete) onComplete();
+                }
+            }, 30);
         }
 
         handleBasePadPlaybackError(error) {
@@ -396,6 +438,11 @@
 
         stopChannel(channelId) {
             if (channelId === 'BASE' && this.basePadAudio) {
+                if (this.baseFadeInterval) {
+                    clearInterval(this.baseFadeInterval);
+                    this.baseFadeInterval = null;
+                }
+                this.baseFadeGeneration++;
                 this.basePadAudio.pause();
                 if (this.basePadAudio.readyState > 0) this.basePadAudio.currentTime = 0;
             }
@@ -426,18 +473,22 @@
             try {
                 const info = this.getToneInfo();
                 this.currentFreqs = info.freqs;
-                const ctx = this.getAudioContext();
-                const now = ctx.currentTime;
-                const vol = Math.max(0.0001, this.settings.masterVolume);
-                const fade = Math.max(0.1, this.settings.fadeIn);
-                this.masterGain.gain.cancelScheduledValues(now);
-                this.masterGain.gain.setValueAtTime(0.0001, now);
-                this.masterGain.gain.exponentialRampToValueAtTime(vol, now + fade);
+                const activeLayers = this.settings.layersEnabled &&
+                    PAD_CHANNELS.some((id) => id !== 'BASE' && this.settings.channels[id].volume > 0);
+                const ctx = activeLayers ? this.getAudioContext() : null;
+                if (ctx) {
+                    const now = ctx.currentTime;
+                    const vol = Math.max(0.0001, this.settings.masterVolume);
+                    const fade = Math.max(0.1, this.settings.fadeIn);
+                    this.masterGain.gain.cancelScheduledValues(now);
+                    this.masterGain.gain.setValueAtTime(0.0001, now);
+                    this.masterGain.gain.exponentialRampToValueAtTime(vol, now + fade);
+                }
 
                 if (this.settings.channels.BASE.volume > 0) {
-                    this.startBaseChannel(ctx, info.tone);
+                    this.startBaseChannel(info.tone);
                 }
-                if (this.settings.layersEnabled) {
+                if (ctx) {
                     PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((channelId) => {
                         this.startChannel(channelId, this.settings.channels[channelId].preset);
                     });
@@ -465,11 +516,16 @@
             const ctx = this.audioCtx;
             const now = ctx ? ctx.currentTime : 0;
             const fade = Math.max(0.1, this.settings.fadeOut);
-            try {
+            if (ctx && this.masterGain) try {
                 this.masterGain.gain.cancelScheduledValues(now);
                 this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
                 this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + fade);
             } catch (e) { /* noop */ }
+            if (this.basePadAudio && !this.basePadAudio.paused) {
+                this.fadeBaseAudio(0, fade, () => {
+                    if (this.basePadAudio) this.basePadAudio.pause();
+                });
+            }
             const delay = (fade + 0.3) * 1000;
             if (this.stopTimeout) clearTimeout(this.stopTimeout);
             this.stopTimeout = setTimeout(() => {
@@ -513,6 +569,9 @@
                 const now = ctx.currentTime;
                 this.masterGain.gain.cancelScheduledValues(now);
                 this.masterGain.gain.setTargetAtTime(this.settings.masterVolume, now, 0.05);
+            }
+            if (this.basePadAudio) {
+                this.fadeBaseAudio(this.getBaseTargetVolume(), 0.05);
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
@@ -570,25 +629,30 @@
         }
 
         setChannelVolume(channelId, v) {
-            const val = Math.max(0, Math.min(1, v));
+            const maxVolume = channelId === 'BASE' ? 1 : 0.1;
+            const val = Math.max(0, Math.min(maxVolume, v));
             this.settings.channels[channelId].volume = val;
             const ctx = this.audioCtx;
             const g = this.channelGains[channelId];
-            if (ctx && g) {
+            if (channelId !== 'BASE' && ctx && g) {
                 const now = ctx.currentTime;
                 g.gain.cancelScheduledValues(now);
                 g.gain.setTargetAtTime(val, now, 0.02);
             }
             if (val === 0) {
                 this.stopChannel(channelId);
-            } else if (this.isPlaying && ctx && (channelId === 'BASE' || this.settings.layersEnabled)) {
-                if (channelId === 'BASE') {
-                    if (!this.basePadAudio || this.basePadAudio.paused) {
-                        this.startBaseChannel(ctx, this.getToneInfo().tone);
-                    }
-                } else if (!this.voices[channelId]) {
+            } else if (channelId === 'BASE' && this.isPlaying) {
+                if (!this.basePadAudio || this.basePadAudio.paused) {
+                    this.startBaseChannel(this.getToneInfo().tone);
+                } else {
+                    this.fadeBaseAudio(this.getBaseTargetVolume(), 0.05);
+                }
+            } else if (this.isPlaying && ctx && this.settings.layersEnabled) {
+                if (!this.voices[channelId]) {
                     this.startChannel(channelId, this.settings.channels[channelId].preset);
                 }
+            } else if (channelId === 'BASE' && this.basePadAudio) {
+                this.basePadAudio.volume = this.getBaseTargetVolume();
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
         }
@@ -689,6 +753,7 @@ function renderPadMixChannels() {
     const padMix = getPadMix();
     ['BASE', 'CH2', 'CH3', 'CH4'].forEach((channelId) => {
         const config = padMix.getChannelConfig(channelId);
+        const volumeLimit = channelId === 'BASE' ? 100 : 10;
         const presetControl = channelId === 'BASE'
             ? '<div class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2 py-1.5 text-amber-300 font-semibold text-xs">🎼 Pad grabado en C · Base</div>'
             : `
@@ -705,7 +770,7 @@ function renderPadMixChannels() {
             </div>
             ${presetControl}
             <div class="flex items-center gap-2">
-                <input type="range" id="pad-channel-volume_${channelId}" min="0" max="100" value="${Math.round(config.volume * 100)}" oninput="setPadChannelVolume('${channelId}', this.value / 100)" class="flex-1 accent-amber-500 cursor-pointer">
+                <input type="range" id="pad-channel-volume_${channelId}" min="0" max="${volumeLimit}" value="${Math.min(volumeLimit, Math.round(config.volume * 100))}" oninput="setPadChannelVolume('${channelId}', this.value / 100)" class="flex-1 accent-amber-500 cursor-pointer">
             </div>
         `;
         container.appendChild(card);
@@ -728,7 +793,10 @@ function setPadChannelPreset(channelId, presetId) {
 
 function setPadMixMasterVolume(v) {
     const padMix = getPadMix();
-    padMix.setMasterVolume(parseFloat(v));
+    const volume = parseFloat(v);
+    padMix.setMasterVolume(volume / 100);
+    const label = document.getElementById('pad-master-vol-val');
+    if (label) label.innerText = `${Math.round(volume)}%`;
 }
 
 function setPadMixFadeIn(s) {
@@ -816,6 +884,11 @@ function refreshPadMixLayers() {
 function syncPadMixHeaderUI() {
     refreshPadMixHeader();
     refreshPadMixLayers();
+    const masterSlider = document.getElementById('pad-master-volume');
+    const masterLabel = document.getElementById('pad-master-vol-val');
+    const masterVolume = getPadMix().settings.masterVolume;
+    if (masterSlider) masterSlider.value = String(Math.round(masterVolume * 100));
+    if (masterLabel) masterLabel.innerText = `${Math.round(masterVolume * 100)}%`;
 }
 
 
