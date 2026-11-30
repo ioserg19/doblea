@@ -3712,12 +3712,22 @@
                     <input type="checkbox" id="padmix-global-toggle" class="peer sr-only" onchange="togglePadMixEnabled()">
                     <div class="relative h-4 w-4 rounded-full bg-slate-300 peer-checked:bg-emerald-500 peer-checked:translate-x-5 transition-all duration-200"></div>
                 </label>
+                <button type="button" onclick="closePadSettings()" aria-label="Cerrar mixer" title="Cerrar mixer" class="ml-1 bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white w-8 h-8 rounded-lg text-lg leading-none transition">×</button>
             </div>
         </div>
 
         <div class="p-4 overflow-y-auto max-h-[60vh]">
             <div class="mb-4">
-                <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Canales</label>
+                <div class="flex items-center justify-between gap-3 mb-2">
+                    <label class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Canales</label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <span id="padmix-layers-status" class="text-[10px] font-semibold text-amber-300">CH2–CH4 activos</span>
+                        <span class="relative inline-flex h-5 w-9 items-center rounded-full bg-slate-800 transition-colors">
+                            <input type="checkbox" id="padmix-layers-toggle" class="peer sr-only" checked onchange="togglePadMixLayers()">
+                            <span class="absolute left-0.5 h-4 w-4 rounded-full bg-slate-300 transition-all duration-200 peer-checked:translate-x-4 peer-checked:bg-amber-400"></span>
+                        </span>
+                    </label>
+                </div>
                 <div id="padmix-channels-container" class="space-y-2"></div>
             </div>
 

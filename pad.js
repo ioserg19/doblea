@@ -20,6 +20,7 @@
 
     const DEFAULTS = {
         enabled: false,
+        layersEnabled: true,
         masterVolume: 0.8,
         reverbAmount: 0.35,
         cutoff: 12000,
@@ -46,6 +47,7 @@
                 const parsed = JSON.parse(raw);
                 if (parsed && typeof parsed === 'object') {
                     base.enabled = !!parsed.enabled;
+                    base.layersEnabled = typeof parsed.layersEnabled === 'boolean' ? parsed.layersEnabled : true;
                     base.masterVolume = typeof parsed.masterVolume === 'number' ? parsed.masterVolume : DEFAULTS.masterVolume;
                     base.reverbAmount = typeof parsed.reverbAmount === 'number' ? parsed.reverbAmount : DEFAULTS.reverbAmount;
                     base.cutoff = typeof parsed.cutoff === 'number' ? parsed.cutoff : DEFAULTS.cutoff;
@@ -319,13 +321,21 @@
                         0.05
                     );
                 }
-                PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((id) =>
-                    this.startChannel(id, this.settings.channels[id].preset)
-                );
+                PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((id) => {
+                    if (this.settings.layersEnabled) {
+                        this.startChannel(id, this.settings.channels[id].preset);
+                    } else {
+                        this.stopChannel(id);
+                    }
+                });
             }
         }
 
         startChannel(channelId, presetId) {
+            if (channelId !== 'BASE' && !this.settings.layersEnabled) {
+                this.stopChannel(channelId);
+                return;
+            }
             if (this.settings.channels[channelId].volume <= 0) {
                 this.stopChannel(channelId);
                 return;
@@ -425,9 +435,11 @@
                 if (this.settings.channels.BASE.volume > 0) {
                     this.startBaseChannel(ctx, baseBuffer, info.tone);
                 }
-                PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((channelId) => {
-                    this.startChannel(channelId, this.settings.channels[channelId].preset);
-                });
+                if (this.settings.layersEnabled) {
+                    PAD_CHANNELS.filter((id) => id !== 'BASE').forEach((channelId) => {
+                        this.startChannel(channelId, this.settings.channels[channelId].preset);
+                    });
+                }
             } catch (error) {
                 if (requestId === this.playRequestId) {
                     this.isPlaying = false;
@@ -475,6 +487,20 @@
             if (on) { this.play().catch(() => {}); } else { this.stop(); }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
             return this.settings.enabled;
+        }
+
+        setLayersEnabled(on) {
+            this.settings.layersEnabled = !!on;
+            const extraChannels = PAD_CHANNELS.filter((id) => id !== 'BASE');
+            if (this.isPlaying) {
+                if (this.settings.layersEnabled) {
+                    extraChannels.forEach((id) => this.startChannel(id, this.settings.channels[id].preset));
+                } else {
+                    extraChannels.forEach((id) => this.stopChannel(id));
+                }
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) { /* noop */ }
+            return this.settings.layersEnabled;
         }
 
 
@@ -553,7 +579,7 @@
             }
             if (val === 0) {
                 this.stopChannel(channelId);
-            } else if (this.isPlaying && ctx) {
+            } else if (this.isPlaying && ctx && (channelId === 'BASE' || this.settings.layersEnabled)) {
                 if (channelId === 'BASE') {
                     if (!this.basePadSource && this.basePadBuffer) {
                         this.startBaseChannel(ctx, this.basePadBuffer, this.getToneInfo().tone);
@@ -569,7 +595,7 @@
             if (channelId === 'BASE') return;
             this.settings.channels[channelId].preset = presetId;
             this.stopChannelHard(channelId);
-            if (this.isPlaying) {
+            if (this.isPlaying && this.settings.layersEnabled && this.settings.channels[channelId].volume > 0) {
                 const ctx = this.getAudioContext();
                 const dest = this.getChannelGain(channelId);
                 const voice = new PadVoice(ctx, dest, presetId, this.currentFreqs);
@@ -627,6 +653,13 @@ function togglePadMixEnabled() {
     padMix.setMixEnabled(on);
     refreshPadMixHeader();
     refreshPadPlayButton();
+}
+
+function togglePadMixLayers() {
+    const padMix = getPadMix();
+    const toggle = document.getElementById('padmix-layers-toggle');
+    padMix.setLayersEnabled(!!(toggle && toggle.checked));
+    refreshPadMixLayers();
 }
 
 function stopPadMix() {
@@ -770,8 +803,17 @@ function refreshPadMixHeader() {
     }
 }
 
+function refreshPadMixLayers() {
+    const toggle = document.getElementById('padmix-layers-toggle');
+    const label = document.getElementById('padmix-layers-status');
+    const padMix = getPadMix();
+    if (toggle) toggle.checked = padMix.settings.layersEnabled !== false;
+    if (label) label.innerText = padMix.settings.layersEnabled === false ? 'Solo BASE' : 'CH2–CH4 activos';
+}
+
 function syncPadMixHeaderUI() {
     refreshPadMixHeader();
+    refreshPadMixLayers();
 }
 
 
