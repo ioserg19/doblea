@@ -1951,14 +1951,80 @@
             return (i2 - i1 + 12) % 12;
         }
 
+        function convertChordMode(chord, tonic, fromMinor, toMinor) {
+            const tonicIndex = chromaticScale.indexOf(normalizeNote(tonic));
+            if (tonicIndex === -1 || fromMinor === toMinor) return chord;
+
+            const fromScale = fromMinor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+            const toScale = toMinor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+            const fromQualities = fromMinor
+                ? ['minor', 'diminished', 'major', 'minor', 'major', 'major', 'major']
+                : ['major', 'minor', 'minor', 'major', 'major', 'minor', 'diminished'];
+            const toQualities = toMinor
+                ? ['minor', 'diminished', 'major', 'minor', 'major', 'major', 'major']
+                : ['major', 'minor', 'minor', 'major', 'major', 'minor', 'diminished'];
+
+            function convertRoot(note) {
+                const match = note.match(/^([A-Ga-g][#b]?)(.*)$/);
+                if (!match) return note;
+                const rootIndex = chromaticScale.indexOf(normalizeNote(match[1]));
+                if (rootIndex === -1) return note;
+                const interval = (rootIndex - tonicIndex + 12) % 12;
+                const degree = fromScale.indexOf(interval);
+                if (degree === -1) return note;
+                return chromaticScale[(tonicIndex + toScale[degree]) % 12] + match[2];
+            }
+
+            const [mainChord, bassNote] = chord.split('/');
+            const chordMatch = mainChord.match(/^([A-Ga-g][#b]?)(.*)$/);
+            if (!chordMatch) return chord;
+
+            const rootIndex = chromaticScale.indexOf(normalizeNote(chordMatch[1]));
+            if (rootIndex === -1) return chord;
+            const degree = fromScale.indexOf((rootIndex - tonicIndex + 12) % 12);
+            if (degree === -1) return chord;
+
+            let suffix = chordMatch[2];
+            const quality = suffix === ''
+                ? 'major'
+                : /^m$/i.test(suffix)
+                    ? 'minor'
+                    : /^(?:dim|°)$/i.test(suffix)
+                        ? 'diminished'
+                        : '';
+            if (quality && quality === fromQualities[degree]) {
+                suffix = toQualities[degree] === 'minor'
+                    ? 'm'
+                    : toQualities[degree] === 'diminished'
+                        ? 'dim'
+                        : '';
+            }
+
+            const convertedChord = convertRoot(chordMatch[1]) + suffix;
+            return bassNote ? `${convertedChord}/${convertRoot(bassNote)}` : convertedChord;
+        }
+
         function transposeLyricsText(lyricsText, oldTone, newTone) {
-            let steps = getStepsBetween(oldTone, newTone);
-            if (steps === 0) return lyricsText;
+            const steps = getStepsBetween(oldTone, newTone);
+            const oldKey = parseToneIntoRootAndMode(oldTone);
+            const newKey = parseToneIntoRootAndMode(newTone);
+            const modeChanged = oldKey.mode !== newKey.mode;
+            if (steps === 0 && !modeChanged) return lyricsText;
+
             return lyricsText.replace(/\[(.*?)\]/g, (match, chord) => {
                 if (new RegExp(`^(${SECTION_KEYWORDS})`, 'i').test(chord.trim())) {
                     return match;
                 }
-                return '[' + transposeChord(chord, steps) + ']';
+                let updatedChord = steps ? transposeChord(chord, steps) : chord;
+                if (modeChanged) {
+                    updatedChord = convertChordMode(
+                        updatedChord,
+                        newKey.root,
+                        oldKey.mode === 'minor',
+                        newKey.mode === 'minor'
+                    );
+                }
+                return '[' + updatedChord + ']';
             });
         }
 
