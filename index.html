@@ -395,10 +395,6 @@
                         <input type="number" id="new-bpm" placeholder="Ej. 120" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
                     </div>
 
-                    <button type="button" id="btn-ai-chords" onclick="fetchChordsWithAI()" class="w-full bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white font-bold py-2.5 rounded-xl text-sm transition">
-                        <span id="btn-ai-chords-text">Sugerir tono, BPM y acordes (IA)</span>
-                    </button>
-
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1">Notas para la banda (Opcional)</label>
                         <input type="text" id="new-notes" placeholder="Ej. Entra solo teclado; final en corte seco..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
@@ -414,7 +410,19 @@
                             </button>
                         </div>
                         <div id="new-song-harmonic-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
-                        <textarea id="new-lyrics" rows="7" required placeholder="Escribe o pega aquí la letra y los [Acordes], o genera una guía de ensayo con IA..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
+                        <textarea id="new-lyrics" rows="7" required placeholder="Pega o escribe aquí la letra y/o cifra que quieres formatear o reharmonizar..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
+                        <div>
+                            <label for="ai-arrange-style" class="block text-xs font-medium text-slate-300 mb-1">Estilo de arreglo con IA</label>
+                            <select id="ai-arrange-style" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                                <option value="format">✨ Solo convertir cifra a [Acordes]</option>
+                                <option value="worship">🎹 Reharmonizar: Worship Moderno (add9, sus, bajos /)</option>
+                                <option value="gospel">🔥 Reharmonizar: Gospel / Acordes de paso (dim7, m7)</option>
+                                <option value="bridge">🌊 Agregar Intro y Puente de Ministración</option>
+                            </select>
+                        </div>
+                        <button type="button" id="btn-ai-chords" onclick="arrangeChordsWithAI()" class="w-full bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white font-bold py-2.5 rounded-xl text-sm transition">
+                            <span id="btn-ai-chords-text">Aplicar Arreglo / Reharmonizar con IA</span>
+                        </button>
                     </div>
                     <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-sm transition">
                         Guardar en Canciones
@@ -2873,29 +2881,29 @@
             }
         }
 
-        async function fetchChordsWithAI() {
+        async function arrangeChordsWithAI() {
             const title = document.getElementById('new-title').value.trim();
             const artist = document.getElementById('new-artist').value.trim();
-            const videoUrl = document.getElementById('new-youtube-url').value.trim();
-            const videoTitle = document.getElementById('new-youtube-title').value.trim();
-            const videoChannel = document.getElementById('new-preview-vid-channel').innerText.trim();
             const lyricsEl = document.getElementById('new-lyrics');
+            const lyrics = lyricsEl.value;
+            const tone = document.getElementById('new-tone').value.trim();
+            const style = document.getElementById('ai-arrange-style').value;
             const button = document.getElementById('btn-ai-chords');
             const buttonText = document.getElementById('btn-ai-chords-text');
             const originalButtonText = buttonText.innerText;
 
-            if (!title || !artist) {
-                showNotification("Ingresa el título y el artista antes de consultar la IA.");
+            if (!lyrics.trim()) {
+                showNotification("Pega primero la letra o cifra que quieres arreglar.");
                 return;
             }
 
             button.disabled = true;
-            buttonText.innerText = "Consultando IA...";
+            buttonText.innerText = "Aplicando arreglo...";
             try {
                 const response = await fetch("/api/buscar-acordes", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ title, artist, videoUrl, videoTitle, videoChannel })
+                    body: JSON.stringify({ lyrics, tone, style, title, artist })
                 });
                 let data;
                 try {
@@ -2904,23 +2912,13 @@
                     throw new Error("El servidor devolvió una respuesta inválida.");
                 }
                 if (!response.ok) {
-                    throw new Error(data.error || `No se pudieron buscar los acordes (HTTP ${response.status}).`);
+                    throw new Error(data.error || `No se pudo aplicar el arreglo (HTTP ${response.status}).`);
                 }
 
-                let chartInserted = false;
-                const content = data.lyrics || data.chart || "";
-                if (typeof content === 'string' && content.trim() && lyricsEl) {
-                    if (!lyricsEl.value.trim()) {
-                        lyricsEl.value = content;
-                        chartInserted = true;
-                    } else if (await appConfirm(
-                        "Ya hay contenido en el campo de letra. ¿Quieres reemplazarlo por el contenido generado?",
-                        "Reemplazar contenido"
-                    )) {
-                        lyricsEl.value = content;
-                        chartInserted = true;
-                    }
+                if (typeof data.lyrics !== 'string' || !data.lyrics.trim()) {
+                    throw new Error("Gemini no devolvió una letra formateada válida.");
                 }
+                lyricsEl.value = data.lyrics;
 
                 const toneInput = document.getElementById('new-tone');
                 const rootMatch = typeof data.tone === 'string'
@@ -2950,12 +2948,10 @@
                     rhythmInput.value = data.rhythm;
                 }
 
-                showNotification(chartInserted
-                    ? "✅ Guía de ensayo generada. Revisa los acordes antes de guardar."
-                    : "✅ Tono, BPM y ritmo sugeridos. Se conservó el contenido existente.");
+                showNotification("✅ Arreglo aplicado. Pruébalo con el transpositor antes de guardar.");
             } catch (error) {
-                console.error("Error al añadir acordes con IA:", error);
-                showNotification(error.message || "No se pudieron añadir los acordes. Inténtalo de nuevo.");
+                console.error("Error al aplicar arreglo con IA:", error);
+                showNotification(error.message || "No se pudo aplicar el arreglo. Inténtalo de nuevo.");
             } finally {
                 button.disabled = false;
                 buttonText.innerText = originalButtonText;
