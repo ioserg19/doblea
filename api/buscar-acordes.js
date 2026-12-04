@@ -38,7 +38,7 @@ export default async function handler(req, res) {
         'No incluyas markdown ni texto fuera del JSON.',
         `Canción: ${title}`,
         `Artista: ${artist}`,
-        `Tono preferido: ${tone || 'tono original o más común'}`,
+        `Tono preferido: ${tone || 'sugerir uno apropiado'}`,
     ].join('\n');
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -94,21 +94,17 @@ export default async function handler(req, res) {
         return res.status(502).json({ error: 'Gemini devolvió un JSON inválido. Inténtalo de nuevo.' });
     }
 
-    const lyricsContent = typeof result.lyrics === 'string' && result.lyrics.trim()
-        ? result.lyrics.trim()
-        : (typeof result.chart === 'string' ? result.chart.trim() : '');
-
     const bpm = typeof result.bpm === 'number' || typeof result.bpm === 'string'
         ? String(result.bpm).trim()
         : '';
-
     if (
         typeof result.tone !== 'string' ||
         !/^([A-G](?:#|b)?m?)$/i.test(result.tone.trim()) ||
         !bpm ||
         !/^\d+$/.test(bpm) ||
         !['Rápida', 'Lenta'].includes(result.rhythm) ||
-        !lyricsContent
+        typeof result.chart !== 'string' ||
+        !result.chart.trim()
     ) {
         return res.status(502).json({ error: 'Gemini devolvió datos incompletos o con formato inválido.' });
     }
@@ -117,6 +113,6 @@ export default async function handler(req, res) {
         tone: result.tone.trim(),
         bpm,
         rhythm: result.rhythm,
-        lyrics: lyricsContent
+        chart: result.chart.trim()
     });
 }
