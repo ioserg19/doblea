@@ -57,18 +57,19 @@ export default async function handler(req, res) {
 
     const prompt = [
         'Eres un asistente de arreglo musical para ensayo en vivo.',
-        'Estima la tonalidad, el BPM, el ritmo y la estructura musical de forma independiente.',
-        'Si hay un video público de YouTube, analiza su audio y priorízalo para determinar la tonalidad y el tempo.',
-        'No uses el tono inicial del formulario como evidencia ni como preferencia; en particular, no asumas G por defecto.',
-        'Si no hay video o su audio no es accesible, estima la tonalidad usando la canción y el artista, y no afirmes haber verificado el audio.',
+        'Cuando se proporcione un video, analiza su audio real: escucha el bajo, el centro tonal, el modo mayor o menor y los cambios armónicos entre secciones.',
+        'Determina la tonalidad a partir de las notas y cadencias audibles; comprueba que las raíces de los acordes del chart sean coherentes con ella.',
+        'No deduzcas la armonía solo por el género, el título, el artista o una progresión común, y no reutilices una tonalidad fija para canciones distintas.',
+        'No uses el tono inicial del formulario como evidencia ni como preferencia; no asumas G por defecto.',
+        'Si no hay video o el audio no permite identificar la armonía, indica en "chart" que el resultado es una estimación y no afirmes haber verificado el audio.',
         'No transcribas, cites ni generes letras de la canción.',
         'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "chart".',
-        '"tone" debe ser un tono musical en notación americana, por ejemplo "G" o "Am".',
+        '"tone" debe ser un tono musical en notación americana (raíz de A a G, con sostenido opcional y m para menor).',
         '"bpm" debe ser un número entero o una cadena de dígitos, por ejemplo "120".',
         '"rhythm" debe ser exactamente "Rápida" o "Lenta".',
         '"chart" debe ser una guía breve de ensayo, no una letra.',
-        'Escribe las secciones en líneas propias entre corchetes, por ejemplo [Intro], [Verso 1], [Coro] y [Puente].',
-        'Incluye progresiones con acordes en notación americana entre corchetes, como [G], [C], [Em] y [D], además de indicaciones breves de compás o arreglo.',
+        'Escribe las secciones en líneas propias entre corchetes, como [Intro], [Verso 1], [Coro] y [Puente].',
+        'Escribe cada acorde como símbolo americano entre corchetes y añade indicaciones breves de compás o arreglo.',
         'No incluyas fragmentos cantados ni texto de la letra en "chart".',
         'Responde solo con el JSON, sin markdown ni comentarios.',
         `Canción: ${title}`,
@@ -93,7 +94,10 @@ export default async function handler(req, res) {
             body: JSON.stringify({
                 model: 'gemini-3.5-flash-lite',
                 input,
-                generation_config: { temperature: 0.3 },
+                generation_config: {
+                    temperature: 0.3,
+                    thinking_level: 'high'
+                },
                 response_format: {
                     type: 'text',
                     mime_type: 'application/json',
