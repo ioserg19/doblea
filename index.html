@@ -2791,6 +2791,9 @@
             const title = document.getElementById('new-title').value.trim();
             const artist = document.getElementById('new-artist').value.trim();
             const tone = document.getElementById('new-tone').value.trim();
+            const videoUrl = document.getElementById('new-youtube-url').value.trim();
+            const videoTitle = document.getElementById('new-youtube-title').value.trim();
+            const videoChannel = document.getElementById('new-preview-vid-channel').innerText.trim();
             const lyricsEl = document.getElementById('new-lyrics');
             const button = document.getElementById('btn-ai-chords');
             const buttonText = document.getElementById('btn-ai-chords-text');
@@ -2807,7 +2810,7 @@
                 const response = await fetch("/api/buscar-acordes", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ title, artist, tone })
+                    body: JSON.stringify({ title, artist, tone, videoUrl, videoTitle, videoChannel })
                 });
                 let data;
                 try {
