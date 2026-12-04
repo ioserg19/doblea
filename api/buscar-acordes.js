@@ -28,21 +28,17 @@ export default async function handler(req, res) {
     }
 
     const prompt = [
-        'Eres un asistente de arreglo y progresión armónica para ensayo en vivo.',
-        'Sugiere una guía musical original basándote en los metadatos de la canción, sin recuperar ni reconstruir su letra.',
-        'No transcribas, cites ni inventes líneas cantadas que puedan pertenecer a la canción.',
-        'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "chart".',
-        '"tone" debe ser un tono musical, por ejemplo "G" o "Am".',
-        '"bpm" debe ser un número entero o una cadena de dígitos.',
+        'Eres un asistente musical para una banda en vivo.',
+        'Busca o reconstruye la estructura, la letra y los acordes de la canción solicitada.',
+        'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "lyrics".',
+        '"tone" debe ser un tono musical en notación americana, por ejemplo "G" o "Am".',
+        '"bpm" debe ser un número entero o una cadena de dígitos, por ejemplo "120".',
         '"rhythm" debe ser exactamente "Rápida" o "Lenta".',
-        '"chart" debe ser una guía breve de ensayo, no una letra.',
-        'Usa encabezados de sección en una línea propia, por ejemplo [Intro], [Verso 1], [Coro] y [Puente].',
-        'Incluye acordes con notación americana entre corchetes, como [G], [C], [Em] y [D], junto a indicaciones de arreglo.',
-        'Las indicaciones deben ser genéricas y breves, por ejemplo "entra batería", "sube dinámica" o "2 compases"; no incluyas fragmentos de la letra.',
+        '"lyrics" debe incluir la letra dividida por secciones en su propia línea entre corchetes ([Intro], [Verso 1], [Coro], [Puente]) y los acordes entre corchetes ([G], [C], [Em], [D], etc.) justo antes de la palabra o sílaba donde cambian.',
         'No incluyas markdown ni texto fuera del JSON.',
-        `Título de referencia: ${title}`,
-        `Artista de referencia: ${artist}`,
-        `Tono preferido: ${tone || 'sugerir uno apropiado'}`,
+        `Canción: ${title}`,
+        `Artista: ${artist}`,
+        `Tono preferido: ${tone || 'tono original o más común'}`,
     ].join('\n');
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -98,17 +94,21 @@ export default async function handler(req, res) {
         return res.status(502).json({ error: 'Gemini devolvió un JSON inválido. Inténtalo de nuevo.' });
     }
 
+    const lyricsContent = typeof result.lyrics === 'string' && result.lyrics.trim()
+        ? result.lyrics.trim()
+        : (typeof result.chart === 'string' ? result.chart.trim() : '');
+
     const bpm = typeof result.bpm === 'number' || typeof result.bpm === 'string'
         ? String(result.bpm).trim()
         : '';
+
     if (
         typeof result.tone !== 'string' ||
         !/^([A-G](?:#|b)?m?)$/i.test(result.tone.trim()) ||
         !bpm ||
         !/^\d+$/.test(bpm) ||
         !['Rápida', 'Lenta'].includes(result.rhythm) ||
-        typeof result.chart !== 'string' ||
-        !result.chart.trim()
+        !lyricsContent
     ) {
         return res.status(502).json({ error: 'Gemini devolvió datos incompletos o con formato inválido.' });
     }
@@ -117,6 +117,6 @@ export default async function handler(req, res) {
         tone: result.tone.trim(),
         bpm,
         rhythm: result.rhythm,
-        chart: result.chart.trim()
+        lyrics: lyricsContent
     });
 }
