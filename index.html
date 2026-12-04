@@ -410,19 +410,7 @@
                             </button>
                         </div>
                         <div id="new-song-harmonic-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
-                        <textarea id="new-lyrics" rows="7" required placeholder="Pega o escribe aquí la letra y/o cifra que quieres formatear o reharmonizar..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
-                        <div>
-                            <label for="ai-arrange-style" class="block text-xs font-medium text-slate-300 mb-1">Estilo de arreglo con IA</label>
-                            <select id="ai-arrange-style" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
-                                <option value="format">✨ Solo convertir cifra a [Acordes]</option>
-                                <option value="worship">🎹 Reharmonizar: Worship Moderno (add9, sus, bajos /)</option>
-                                <option value="gospel">🔥 Reharmonizar: Gospel / Acordes de paso (dim7, m7)</option>
-                                <option value="bridge">🌊 Agregar Intro y Puente de Ministración</option>
-                            </select>
-                        </div>
-                        <button type="button" id="btn-ai-chords" onclick="arrangeChordsWithAI()" class="w-full bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white font-bold py-2.5 rounded-xl text-sm transition">
-                            <span id="btn-ai-chords-text">Aplicar Arreglo / Reharmonizar con IA</span>
-                        </button>
+                        <textarea id="new-lyrics" rows="7" required placeholder="Escribe o pega aquí la letra y los acordes de la canción..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
                     </div>
                     <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-sm transition">
                         Guardar en Canciones
@@ -2878,83 +2866,6 @@
                 renderSingerChips();
                 renderLibrary(songs);
                 syncUploadToCloud(true);
-            }
-        }
-
-        async function arrangeChordsWithAI() {
-            const title = document.getElementById('new-title').value.trim();
-            const artist = document.getElementById('new-artist').value.trim();
-            const lyricsEl = document.getElementById('new-lyrics');
-            const lyrics = lyricsEl.value;
-            const tone = document.getElementById('new-tone').value.trim();
-            const style = document.getElementById('ai-arrange-style').value;
-            const button = document.getElementById('btn-ai-chords');
-            const buttonText = document.getElementById('btn-ai-chords-text');
-            const originalButtonText = buttonText.innerText;
-
-            if (!lyrics.trim()) {
-                showNotification("Pega primero la letra o cifra que quieres arreglar.");
-                return;
-            }
-
-            button.disabled = true;
-            buttonText.innerText = "Aplicando arreglo...";
-            try {
-                const response = await fetch("/api/buscar-acordes", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ lyrics, tone, style, title, artist })
-                });
-                let data;
-                try {
-                    data = await response.json();
-                } catch {
-                    throw new Error("El servidor devolvió una respuesta inválida.");
-                }
-                if (!response.ok) {
-                    throw new Error(data.error || `No se pudo aplicar el arreglo (HTTP ${response.status}).`);
-                }
-
-                if (typeof data.lyrics !== 'string' || !data.lyrics.trim()) {
-                    throw new Error("Gemini no devolvió una letra formateada válida.");
-                }
-                lyricsEl.value = data.lyrics;
-
-                const toneInput = document.getElementById('new-tone');
-                const rootMatch = typeof data.tone === 'string'
-                    ? data.tone.trim().match(/^([A-G])([#b]?)(m?)$/i)
-                    : null;
-                if (rootMatch && toneInput) {
-                    const normalizedRoot = normalizeNote(`${rootMatch[1]}${rootMatch[2]}`);
-                    if (chromaticScale.includes(normalizedRoot)) {
-                        const normalized = `${normalizedRoot}${rootMatch[3].toLowerCase() === 'm' ? 'm' : ''}`;
-                        const rootSelect = document.getElementById('new-tone-root');
-                        newSongToneMode = normalized.endsWith('m') ? 'minor' : 'major';
-                        if (rootSelect) rootSelect.value = normalizedRoot;
-                        updateToneUI('new', newSongToneMode, normalizedRoot);
-                        toneInput.value = normalized;
-                        updateNewSongHarmonicCircle(normalized);
-                    }
-                }
-
-                const bpmInput = document.getElementById('new-bpm');
-                if (data.bpm !== undefined && data.bpm !== null && !bpmInput.value.trim()) {
-                    const bpm = String(data.bpm).trim();
-                    if (/^\d+(?:\.\d+)?$/.test(bpm)) bpmInput.value = bpm;
-                }
-
-                const rhythmInput = document.getElementById('new-rhythm');
-                if (['Rápida', 'Lenta'].includes(data.rhythm) && rhythmInput) {
-                    rhythmInput.value = data.rhythm;
-                }
-
-                showNotification("✅ Arreglo aplicado. Pruébalo con el transpositor antes de guardar.");
-            } catch (error) {
-                console.error("Error al aplicar arreglo con IA:", error);
-                showNotification(error.message || "No se pudo aplicar el arreglo. Inténtalo de nuevo.");
-            } finally {
-                button.disabled = false;
-                buttonText.innerText = originalButtonText;
             }
         }
 
