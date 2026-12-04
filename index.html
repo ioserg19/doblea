@@ -1925,8 +1925,18 @@
         }
 
         function getStepsBetween(oldTone, newTone) {
-            let i1 = chromaticScale.indexOf(normalizeNote(oldTone));
-            let i2 = chromaticScale.indexOf(normalizeNote(newTone));
+            const oldToneMatch = typeof oldTone === 'string'
+                ? oldTone.trim().match(/^([A-G])([#b]?)(?:m)?$/i)
+                : null;
+            const newToneMatch = typeof newTone === 'string'
+                ? newTone.trim().match(/^([A-G])([#b]?)(?:m)?$/i)
+                : null;
+            if (!oldToneMatch || !newToneMatch) return 0;
+
+            const oldRoot = normalizeNote(`${oldToneMatch[1]}${oldToneMatch[2]}`);
+            const newRoot = normalizeNote(`${newToneMatch[1]}${newToneMatch[2]}`);
+            let i1 = chromaticScale.indexOf(oldRoot);
+            let i2 = chromaticScale.indexOf(newRoot);
             if (i1 === -1 || i2 === -1) return 0;
             return (i2 - i1 + 12) % 12;
         }
