@@ -396,7 +396,7 @@
                     </div>
 
                     <button type="button" id="btn-ai-chords" onclick="fetchChordsWithAI()" class="w-full bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white font-bold py-2.5 rounded-xl text-sm transition">
-                        <span id="btn-ai-chords-text">Añadir acordes a mi letra con IA</span>
+                        <span id="btn-ai-chords-text">Sugerir tono, BPM y acordes (IA)</span>
                     </button>
 
                     <div>
@@ -414,7 +414,7 @@
                             </button>
                         </div>
                         <div id="new-song-harmonic-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
-                        <textarea id="new-lyrics" rows="7" required placeholder="Escribe o pega aquí la letra y los [Acordes]..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
+                        <textarea id="new-lyrics" rows="7" required placeholder="Escribe o pega aquí la letra y los [Acordes], o genera una guía de ensayo con IA..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500"></textarea>
                     </div>
                     <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl text-sm transition">
                         Guardar en Canciones
@@ -2792,27 +2792,22 @@
             const artist = document.getElementById('new-artist').value.trim();
             const tone = document.getElementById('new-tone').value.trim();
             const lyricsInput = document.getElementById('new-lyrics');
-            const lyrics = lyricsInput.value.trim();
             const button = document.getElementById('btn-ai-chords');
             const buttonText = document.getElementById('btn-ai-chords-text');
             const originalButtonText = buttonText.innerText;
 
             if (!title || !artist) {
-                showNotification("Ingresa el título y el artista antes de buscar acordes.");
-                return;
-            }
-            if (!lyrics) {
-                showNotification("Pega la letra que quieres armonizar en el cuadro de texto.");
+                showNotification("Ingresa el título y el artista antes de consultar la IA.");
                 return;
             }
 
             button.disabled = true;
-            buttonText.innerText = "Procesando con IA...";
+            buttonText.innerText = "Consultando IA...";
             try {
                 const response = await fetch("/api/buscar-acordes", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ title, artist, tone, lyrics })
+                    body: JSON.stringify({ title, artist, tone })
                 });
                 let data;
                 try {
@@ -2824,7 +2819,19 @@
                     throw new Error(data.error || `No se pudieron buscar los acordes (HTTP ${response.status}).`);
                 }
 
-                if (typeof data.lyrics === 'string') lyricsInput.value = data.lyrics;
+                let chartInserted = false;
+                if (typeof data.chart === 'string' && data.chart.trim()) {
+                    if (!lyricsInput.value.trim()) {
+                        lyricsInput.value = data.chart;
+                        chartInserted = true;
+                    } else if (await appConfirm(
+                        "Ya hay contenido en el campo de letra. ¿Quieres reemplazarlo por la guía de ensayo generada?",
+                        "Reemplazar contenido"
+                    )) {
+                        lyricsInput.value = data.chart;
+                        chartInserted = true;
+                    }
+                }
 
                 const toneInput = document.getElementById('new-tone');
                 const rootMatch = typeof data.tone === 'string'
@@ -2854,7 +2861,9 @@
                     rhythmInput.value = data.rhythm;
                 }
 
-                showNotification("✅ Acordes añadidos. Revísalos antes de guardar la canción.");
+                showNotification(chartInserted
+                    ? "✅ Guía de ensayo generada. Revisa los acordes antes de guardar."
+                    : "✅ Tono, BPM y ritmo sugeridos. Se conservó el contenido existente.");
             } catch (error) {
                 console.error("Error al añadir acordes con IA:", error);
                 showNotification(error.message || "No se pudieron añadir los acordes. Inténtalo de nuevo.");
