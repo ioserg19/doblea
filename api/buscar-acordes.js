@@ -22,31 +22,27 @@ export default async function handler(req, res) {
     const title = typeof body?.title === 'string' ? body.title.trim() : '';
     const artist = typeof body?.artist === 'string' ? body.artist.trim() : '';
     const tone = typeof body?.tone === 'string' ? body.tone.trim() : '';
-    const lyrics = typeof body?.lyrics === 'string' ? body.lyrics.trim() : '';
 
     if (!title || !artist) {
         return res.status(400).json({ error: 'El título y el artista son obligatorios.' });
     }
-    if (!lyrics) {
-        return res.status(400).json({ error: 'Pega la letra que quieres armonizar antes de buscar acordes.' });
-    }
 
     const prompt = [
-        'Sugiere una armonización para la letra proporcionada.',
-        'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "lyrics".',
+        'Eres un asistente de arreglo y progresión armónica para ensayo en vivo.',
+        'Sugiere una guía musical original basándote en los metadatos de la canción, sin recuperar ni reconstruir su letra.',
+        'No transcribas, cites ni inventes líneas cantadas que puedan pertenecer a la canción.',
+        'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "chart".',
         '"tone" debe ser un tono musical, por ejemplo "G" o "Am".',
-        '"bpm" debe ser un número o una cadena numérica.',
+        '"bpm" debe ser un número entero o una cadena de dígitos.',
         '"rhythm" debe ser exactamente "Rápida" o "Lenta".',
-        'En "lyrics", conserva exactamente el texto y las palabras de la letra proporcionada.',
-        'No completes, inventes, sustituyas ni elimines ninguna línea de la letra.',
-        'Añade encabezados de sección como [Intro], [Verso 1], [Coro] o [Puente] solo si corresponden al texto proporcionado.',
-        'Escribe los acordes con notación americana entre corchetes, justo antes del cambio armónico.',
+        '"chart" debe ser una guía breve de ensayo, no una letra.',
+        'Usa encabezados de sección en una línea propia, por ejemplo [Intro], [Verso 1], [Coro] y [Puente].',
+        'Incluye acordes con notación americana entre corchetes, como [G], [C], [Em] y [D], junto a indicaciones de arreglo.',
+        'Las indicaciones deben ser genéricas y breves, por ejemplo "entra batería", "sube dinámica" o "2 compases"; no incluyas fragmentos de la letra.',
         'No incluyas markdown ni texto fuera del JSON.',
-        `Título: ${title}`,
-        `Artista: ${artist}`,
+        `Título de referencia: ${title}`,
+        `Artista de referencia: ${artist}`,
         `Tono preferido: ${tone || 'sugerir uno apropiado'}`,
-        'Letra proporcionada:',
-        lyrics
     ].join('\n');
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -107,11 +103,12 @@ export default async function handler(req, res) {
         : '';
     if (
         typeof result.tone !== 'string' ||
+        !/^([A-G](?:#|b)?m?)$/i.test(result.tone.trim()) ||
         !bpm ||
-        !/^\d+(?:\.\d+)?$/.test(bpm) ||
+        !/^\d+$/.test(bpm) ||
         !['Rápida', 'Lenta'].includes(result.rhythm) ||
-        typeof result.lyrics !== 'string' ||
-        !result.lyrics.trim()
+        typeof result.chart !== 'string' ||
+        !result.chart.trim()
     ) {
         return res.status(502).json({ error: 'Gemini devolvió datos incompletos o con formato inválido.' });
     }
@@ -120,6 +117,6 @@ export default async function handler(req, res) {
         tone: result.tone.trim(),
         bpm,
         rhythm: result.rhythm,
-        lyrics: result.lyrics
+        chart: result.chart.trim()
     });
 }
