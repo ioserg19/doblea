@@ -2898,7 +2898,7 @@
                     }
                 ]
             };
-            songs = mergeDuplicateSongs([...songs, newSong]);
+            songs = mergeDuplicateSongs([newSong, ...songs]);
             saveData();
             showNotification("¡Canción agregada a la librería!");
             document.getElementById('add-song-form').reset();
