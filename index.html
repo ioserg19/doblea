@@ -395,6 +395,10 @@
                         <input type="number" id="new-bpm" placeholder="Ej. 120" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
                     </div>
 
+                    <button type="button" id="btn-ai-chords" onclick="fetchChordsWithAI()" class="w-full bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-wait text-white font-bold py-2.5 rounded-xl text-sm transition">
+                        <span id="btn-ai-chords-text">Añadir acordes a mi letra con IA</span>
+                    </button>
+
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1">Notas para la banda (Opcional)</label>
                         <input type="text" id="new-notes" placeholder="Ej. Entra solo teclado; final en corte seco..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
@@ -2780,6 +2784,83 @@
                 renderSingerChips();
                 renderLibrary(songs);
                 syncUploadToCloud(true);
+            }
+        }
+
+        async function fetchChordsWithAI() {
+            const title = document.getElementById('new-title').value.trim();
+            const artist = document.getElementById('new-artist').value.trim();
+            const tone = document.getElementById('new-tone').value.trim();
+            const lyricsInput = document.getElementById('new-lyrics');
+            const lyrics = lyricsInput.value.trim();
+            const button = document.getElementById('btn-ai-chords');
+            const buttonText = document.getElementById('btn-ai-chords-text');
+            const originalButtonText = buttonText.innerText;
+
+            if (!title || !artist) {
+                showNotification("Ingresa el título y el artista antes de buscar acordes.");
+                return;
+            }
+            if (!lyrics) {
+                showNotification("Pega la letra que quieres armonizar en el cuadro de texto.");
+                return;
+            }
+
+            button.disabled = true;
+            buttonText.innerText = "Procesando con IA...";
+            try {
+                const response = await fetch("/api/buscar-acordes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ title, artist, tone, lyrics })
+                });
+                let data;
+                try {
+                    data = await response.json();
+                } catch {
+                    throw new Error("El servidor devolvió una respuesta inválida.");
+                }
+                if (!response.ok) {
+                    throw new Error(data.error || `No se pudieron buscar los acordes (HTTP ${response.status}).`);
+                }
+
+                if (typeof data.lyrics === 'string') lyricsInput.value = data.lyrics;
+
+                const toneInput = document.getElementById('new-tone');
+                const rootMatch = typeof data.tone === 'string'
+                    ? data.tone.trim().match(/^([A-G])([#b]?)(m?)$/i)
+                    : null;
+                if (rootMatch && toneInput) {
+                    const normalizedRoot = normalizeNote(`${rootMatch[1]}${rootMatch[2]}`);
+                    if (chromaticScale.includes(normalizedRoot)) {
+                        const normalized = `${normalizedRoot}${rootMatch[3].toLowerCase() === 'm' ? 'm' : ''}`;
+                        const rootSelect = document.getElementById('new-tone-root');
+                        newSongToneMode = normalized.endsWith('m') ? 'minor' : 'major';
+                        if (rootSelect) rootSelect.value = normalizedRoot;
+                        updateToneUI('new', newSongToneMode, normalizedRoot);
+                        toneInput.value = normalized;
+                        updateNewSongHarmonicCircle(normalized);
+                    }
+                }
+
+                const bpmInput = document.getElementById('new-bpm');
+                if (data.bpm !== undefined && data.bpm !== null && !bpmInput.value.trim()) {
+                    const bpm = String(data.bpm).trim();
+                    if (/^\d+(?:\.\d+)?$/.test(bpm)) bpmInput.value = bpm;
+                }
+
+                const rhythmInput = document.getElementById('new-rhythm');
+                if (['Rápida', 'Lenta'].includes(data.rhythm) && rhythmInput) {
+                    rhythmInput.value = data.rhythm;
+                }
+
+                showNotification("✅ Acordes añadidos. Revísalos antes de guardar la canción.");
+            } catch (error) {
+                console.error("Error al añadir acordes con IA:", error);
+                showNotification(error.message || "No se pudieron añadir los acordes. Inténtalo de nuevo.");
+            } finally {
+                button.disabled = false;
+                buttonText.innerText = originalButtonText;
             }
         }
 
