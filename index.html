@@ -1012,6 +1012,7 @@
 
         let newSongToneMode = 'major';
         let quickEditToneMode = 'major';
+        let quickEditPreviewTone = null;
 
         function updateToneUI(prefix, mode, rootVal) {
             const btnPrefix = prefix === 'quick-edit' ? 'quick' : prefix;
@@ -1063,6 +1064,15 @@
             if (!rootEl) return;
             const rootVal = rootEl.value;
             const fullTone = updateToneUI('quick-edit', quickEditToneMode, rootVal);
+            const lyricsInput = document.getElementById('quick-lyrics-textarea');
+            if (quickEditPreviewTone && quickEditPreviewTone !== fullTone && lyricsInput) {
+                lyricsInput.value = transposeLyricsText(
+                    lyricsInput.value,
+                    quickEditPreviewTone,
+                    fullTone
+                );
+            }
+            quickEditPreviewTone = fullTone;
             const quickModalTone = document.getElementById('quick-modal-tone-select');
             if (quickModalTone) {
                 quickModalTone.value = fullTone;
@@ -3003,6 +3013,7 @@
             const rootEl = document.getElementById('quick-edit-tone-root');
             if (rootEl) rootEl.value = parsedTone.root;
             quickEditToneMode = parsedTone.mode;
+            quickEditPreviewTone = activeSong.tone || 'C';
             syncQuickEditTone();
             document.getElementById('quick-edit-rhythm').value = activeSong.rhythm || '';
             document.getElementById('quick-edit-bpm').value = activeSong.bpm || '';
@@ -3077,11 +3088,6 @@
             const editYtTitle = document.getElementById('edit-youtube-title');
             const newYoutubeUrl = editYtUrl ? editYtUrl.value.trim() : '';
             const newYoutubeTitle = editYtTitle ? editYtTitle.value.trim() : '';
-
-            const oldTone = activeSong.tone || 'C';
-            if (oldTone !== newTone && updatedLyrics) {
-                updatedLyrics = transposeLyricsText(updatedLyrics, oldTone, newTone);
-            }
 
             activeSong.title = newTitle;
             activeSong.artist = newArtist;
