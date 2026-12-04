@@ -2791,7 +2791,7 @@
             const title = document.getElementById('new-title').value.trim();
             const artist = document.getElementById('new-artist').value.trim();
             const tone = document.getElementById('new-tone').value.trim();
-            const lyricsInput = document.getElementById('new-lyrics');
+            const lyricsEl = document.getElementById('new-lyrics');
             const button = document.getElementById('btn-ai-chords');
             const buttonText = document.getElementById('btn-ai-chords-text');
             const originalButtonText = buttonText.innerText;
@@ -2820,15 +2820,16 @@
                 }
 
                 let chartInserted = false;
-                if (typeof data.chart === 'string' && data.chart.trim()) {
-                    if (!lyricsInput.value.trim()) {
-                        lyricsInput.value = data.chart;
+                const content = data.lyrics || data.chart || "";
+                if (typeof content === 'string' && content.trim() && lyricsEl) {
+                    if (!lyricsEl.value.trim()) {
+                        lyricsEl.value = content;
                         chartInserted = true;
                     } else if (await appConfirm(
-                        "Ya hay contenido en el campo de letra. ¿Quieres reemplazarlo por la guía de ensayo generada?",
+                        "Ya hay contenido en el campo de letra. ¿Quieres reemplazarlo por el contenido generado?",
                         "Reemplazar contenido"
                     )) {
-                        lyricsInput.value = data.chart;
+                        lyricsEl.value = content;
                         chartInserted = true;
                     }
                 }
