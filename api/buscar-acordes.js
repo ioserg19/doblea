@@ -21,7 +21,6 @@ export default async function handler(req, res) {
 
     const title = typeof body?.title === 'string' ? body.title.trim() : '';
     const artist = typeof body?.artist === 'string' ? body.artist.trim() : '';
-    const tone = typeof body?.tone === 'string' ? body.tone.trim() : '';
     const videoUrl = typeof body?.videoUrl === 'string' ? body.videoUrl.trim() : '';
     const videoTitle = typeof body?.videoTitle === 'string' ? body.videoTitle.trim() : '';
     const videoChannel = typeof body?.videoChannel === 'string' ? body.videoChannel.trim() : '';
@@ -58,8 +57,10 @@ export default async function handler(req, res) {
 
     const prompt = [
         'Eres un asistente de arreglo musical para ensayo en vivo.',
-        'Usa el audio del video público de YouTube proporcionado como referencia para estimar la tonalidad, el BPM, el ritmo y la estructura musical.',
-        'Si el video no tiene audio accesible o no coincide claramente con la canción, basa tus sugerencias en el título, artista y tono preferido, y no afirmes haber verificado el audio.',
+        'Estima la tonalidad, el BPM, el ritmo y la estructura musical de forma independiente.',
+        'Si hay un video público de YouTube, analiza su audio y priorízalo para determinar la tonalidad y el tempo.',
+        'No uses el tono inicial del formulario como evidencia ni como preferencia; en particular, no asumas G por defecto.',
+        'Si no hay video o su audio no es accesible, estima la tonalidad usando la canción y el artista, y no afirmes haber verificado el audio.',
         'No transcribas, cites ni generes letras de la canción.',
         'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "chart".',
         '"tone" debe ser un tono musical en notación americana, por ejemplo "G" o "Am".',
@@ -72,7 +73,6 @@ export default async function handler(req, res) {
         'Responde solo con el JSON, sin markdown ni comentarios.',
         `Canción: ${title}`,
         `Artista: ${artist}`,
-        `Tono preferido: ${tone || 'tono original o más común'}`,
         `Título del video: ${videoTitle || 'no proporcionado'}`,
         `Canal del video: ${videoChannel || 'no proporcionado'}`,
     ].join('\n');
