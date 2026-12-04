@@ -22,37 +22,93 @@ export default async function handler(req, res) {
     const title = typeof body?.title === 'string' ? body.title.trim() : '';
     const artist = typeof body?.artist === 'string' ? body.artist.trim() : '';
     const tone = typeof body?.tone === 'string' ? body.tone.trim() : '';
+    const videoUrl = typeof body?.videoUrl === 'string' ? body.videoUrl.trim() : '';
+    const videoTitle = typeof body?.videoTitle === 'string' ? body.videoTitle.trim() : '';
+    const videoChannel = typeof body?.videoChannel === 'string' ? body.videoChannel.trim() : '';
 
     if (!title || !artist) {
         return res.status(400).json({ error: 'El título y el artista son obligatorios.' });
     }
 
+    let normalizedVideoUrl = '';
+    if (videoUrl) {
+        try {
+            const parsedUrl = new URL(videoUrl);
+            const host = parsedUrl.hostname.toLowerCase();
+            let videoId = '';
+
+            if (parsedUrl.protocol === 'https:' && host === 'youtu.be') {
+                videoId = parsedUrl.pathname.split('/').filter(Boolean)[0] || '';
+            } else if (
+                parsedUrl.protocol === 'https:' &&
+                ['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host) &&
+                parsedUrl.pathname === '/watch'
+            ) {
+                videoId = parsedUrl.searchParams.get('v') || '';
+            }
+
+            if (!/^[\w-]{11}$/.test(videoId)) {
+                return res.status(400).json({ error: 'La referencia debe ser un enlace válido a un video de YouTube.' });
+            }
+            normalizedVideoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+        } catch {
+            return res.status(400).json({ error: 'La referencia del video no es una URL válida.' });
+        }
+    }
+
     const prompt = [
-        'Eres un asistente musical para una banda en vivo.',
-        'Busca o reconstruye la estructura, la letra y los acordes de la canción solicitada.',
-        'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "lyrics".',
+        'Eres un asistente de arreglo musical para ensayo en vivo.',
+        'Usa el audio del video público de YouTube proporcionado como referencia para estimar la tonalidad, el BPM, el ritmo y la estructura musical.',
+        'Si el video no tiene audio accesible o no coincide claramente con la canción, basa tus sugerencias en el título, artista y tono preferido, y no afirmes haber verificado el audio.',
+        'No transcribas, cites ni generes letras de la canción.',
+        'Devuelve únicamente un JSON válido con las propiedades "tone", "bpm", "rhythm" y "chart".',
         '"tone" debe ser un tono musical en notación americana, por ejemplo "G" o "Am".',
         '"bpm" debe ser un número entero o una cadena de dígitos, por ejemplo "120".',
         '"rhythm" debe ser exactamente "Rápida" o "Lenta".',
-        '"lyrics" debe incluir la letra dividida por secciones en su propia línea entre corchetes ([Intro], [Verso 1], [Coro], [Puente]) y los acordes entre corchetes ([G], [C], [Em], [D], etc.) justo antes de la palabra o sílaba donde cambian.',
-        'No incluyas markdown ni texto fuera del JSON.',
+        '"chart" debe ser una guía breve de ensayo, no una letra.',
+        'Escribe las secciones en líneas propias entre corchetes, por ejemplo [Intro], [Verso 1], [Coro] y [Puente].',
+        'Incluye progresiones con acordes en notación americana entre corchetes, como [G], [C], [Em] y [D], además de indicaciones breves de compás o arreglo.',
+        'No incluyas fragmentos cantados ni texto de la letra en "chart".',
+        'Responde solo con el JSON, sin markdown ni comentarios.',
         `Canción: ${title}`,
         `Artista: ${artist}`,
         `Tono preferido: ${tone || 'tono original o más común'}`,
+        `Título del video: ${videoTitle || 'no proporcionado'}`,
+        `Canal del video: ${videoChannel || 'no proporcionado'}`,
     ].join('\n');
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const input = [{ type: 'text', text: prompt }];
+    if (normalizedVideoUrl) {
+        input.push({ type: 'video', uri: normalizedVideoUrl });
+    }
+
     let geminiResponse;
     try {
-        geminiResponse = await fetch(url, {
+        geminiResponse = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+            },
             body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: {
-                    temperature: 0.3,
-                    responseMimeType: 'application/json'
-                }
+                model: 'gemini-3.5-flash-lite',
+                input,
+                generation_config: { temperature: 0.3 },
+                response_format: {
+                    type: 'text',
+                    mime_type: 'application/json',
+                    schema: {
+                        type: 'object',
+                        properties: {
+                            tone: { type: 'string' },
+                            bpm: { type: 'string' },
+                            rhythm: { type: 'string', enum: ['Rápida', 'Lenta'] },
+                            chart: { type: 'string' }
+                        },
+                        required: ['tone', 'bpm', 'rhythm', 'chart']
+                    }
+                },
+                store: false
             })
         });
     } catch (error) {
@@ -78,9 +134,20 @@ export default async function handler(req, res) {
         });
     }
 
-    const generatedText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof generatedText !== 'string' || !generatedText.trim()) {
-        return res.status(502).json({ error: 'Gemini no devolvió contenido para la canción.' });
+    const outputSteps = Array.isArray(geminiData.steps) ? geminiData.steps : [];
+    const generatedText = typeof geminiData.output_text === 'string'
+        ? geminiData.output_text
+        : outputSteps
+            .filter(step => step.type === 'model_output')
+            .flatMap(step => Array.isArray(step.content) ? step.content : [])
+            .filter(part => part.type === 'text' && typeof part.text === 'string')
+            .map(part => part.text)
+            .join('\n');
+    if (!generatedText.trim()) {
+        const statusMessage = geminiData.status && geminiData.status !== 'completed'
+            ? `Gemini terminó con estado "${geminiData.status}".`
+            : 'Gemini no devolvió contenido para la canción.';
+        return res.status(502).json({ error: statusMessage });
     }
 
     let result;
@@ -94,21 +161,17 @@ export default async function handler(req, res) {
         return res.status(502).json({ error: 'Gemini devolvió un JSON inválido. Inténtalo de nuevo.' });
     }
 
-    const lyricsContent = typeof result.lyrics === 'string' && result.lyrics.trim()
-        ? result.lyrics.trim()
-        : (typeof result.chart === 'string' ? result.chart.trim() : '');
-
     const bpm = typeof result.bpm === 'number' || typeof result.bpm === 'string'
         ? String(result.bpm).trim()
         : '';
-
     if (
         typeof result.tone !== 'string' ||
         !/^([A-G](?:#|b)?m?)$/i.test(result.tone.trim()) ||
         !bpm ||
         !/^\d+$/.test(bpm) ||
         !['Rápida', 'Lenta'].includes(result.rhythm) ||
-        !lyricsContent
+        typeof result.chart !== 'string' ||
+        !result.chart.trim()
     ) {
         return res.status(502).json({ error: 'Gemini devolvió datos incompletos o con formato inválido.' });
     }
@@ -117,6 +180,6 @@ export default async function handler(req, res) {
         tone: result.tone.trim(),
         bpm,
         rhythm: result.rhythm,
-        lyrics: lyricsContent
+        chart: result.chart.trim()
     });
 }
