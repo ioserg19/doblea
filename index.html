@@ -71,6 +71,9 @@
             <span class="tracking-tight">Doble A</span>
         </h1>
         <div class="flex items-center gap-2">
+            <button id="btn-open-live-pad" type="button" onclick="openStandalonePad()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-md active:scale-95">
+                🎹 Pad
+            </button>
             <button id="btn-install" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition shadow-md shadow-emerald-500/20 active:scale-95">
                 📱 Instalar
             </button>
@@ -3799,6 +3802,39 @@
     </div>
 </div>
 
+<!-- ===================== LIVE PAD MODAL ===================== -->
+<div id="live-pad-modal" role="dialog" aria-modal="true" aria-labelledby="live-pad-title" class="hidden fixed inset-0 z-[74] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+        <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+            <div>
+                <h3 id="live-pad-title" class="font-bold text-white text-base">🎹 Live Pad</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">Toca una nota para cambiar el tono</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btn-stop-live-pad" type="button" onclick="stopStandalonePad()" class="bg-red-600 hover:bg-red-500 text-white px-3 py-2 rounded-lg text-xs font-black tracking-wide transition active:scale-95">STOP</button>
+                <button type="button" onclick="openPadSettings()" aria-label="Abrir mixer de pads" title="Mixer de pads" class="bg-slate-800 hover:bg-amber-500 text-slate-200 hover:text-slate-950 w-9 h-9 rounded-lg text-base transition">🎛️</button>
+                <button type="button" onclick="closeStandalonePad()" aria-label="Cerrar Live Pad" title="Cerrar Live Pad" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white w-9 h-9 rounded-lg text-xl leading-none transition">×</button>
+            </div>
+        </div>
+        <div class="p-4">
+            <div id="live-pad-grid" class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-live-pad-note="C" aria-pressed="false" onclick="toggleStandalonePadNote('C')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">C</button>
+                <button type="button" data-live-pad-note="C#" aria-pressed="false" onclick="toggleStandalonePadNote('C#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">C#</button>
+                <button type="button" data-live-pad-note="D" aria-pressed="false" onclick="toggleStandalonePadNote('D')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">D</button>
+                <button type="button" data-live-pad-note="D#" aria-pressed="false" onclick="toggleStandalonePadNote('D#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">D#</button>
+                <button type="button" data-live-pad-note="E" aria-pressed="false" onclick="toggleStandalonePadNote('E')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">E</button>
+                <button type="button" data-live-pad-note="F" aria-pressed="false" onclick="toggleStandalonePadNote('F')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">F</button>
+                <button type="button" data-live-pad-note="F#" aria-pressed="false" onclick="toggleStandalonePadNote('F#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">F#</button>
+                <button type="button" data-live-pad-note="G" aria-pressed="false" onclick="toggleStandalonePadNote('G')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">G</button>
+                <button type="button" data-live-pad-note="G#" aria-pressed="false" onclick="toggleStandalonePadNote('G#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">G#</button>
+                <button type="button" data-live-pad-note="A" aria-pressed="false" onclick="toggleStandalonePadNote('A')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">A</button>
+                <button type="button" data-live-pad-note="A#" aria-pressed="false" onclick="toggleStandalonePadNote('A#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">A#</button>
+                <button type="button" data-live-pad-note="B" aria-pressed="false" onclick="toggleStandalonePadNote('B')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">B</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ===================== PAD MIX SETTINGS MODAL ===================== -->
 <div id="pad-settings-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col">
@@ -3831,7 +3867,7 @@
 
             <div class="pt-4 border-t border-slate-800">
                 <label class="block text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-2">Volumen y fundidos</label>
-                <p class="text-[10px] text-slate-500 mb-3">Los cuatro pads usan audio nativo. Al poner un canal en 0%, se pausa y se libera.</p>
+                <p class="text-[10px] text-slate-500 mb-3">El Live Pad usa estos cuatro canales y sus fundidos. Al poner un canal en 0%, se pausa y se libera.</p>
                 <div class="grid grid-cols-2 gap-4 mb-3">
                     <div>
                         <div class="flex justify-between mb-1">
