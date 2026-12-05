@@ -1,15 +1,23 @@
-const CACHE_NAME = 'ensayos-app-v24';
+const CACHE_NAME = 'ensayos-app-v27';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  './pad.js',
   './manifest.json',
-  './logo.jpg'
+  './logo.jpg',
+  './pads/Pads_Venda_Heavens_Pad_Heavens_Pad_C.m4a',
+  './pads/Pads_Venda_Agape_EFX_Pad_Agape_EFX_Pad_C.m4a',
+  './pads/Pads_Venda_Atmospheric_Pad_EFX_Atmospheric_Pad_EFX_C.m4a',
+  './pads/Pads_Venda_Worship_pad_Worship_Pad_C.m4a'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+      return cache.addAll(ASSETS_TO_CACHE).catch((error) => {
+        console.error('No se pudieron precargar los recursos offline:', error);
+        throw error;
+      });
     })
   );
   self.skipWaiting();
@@ -45,9 +53,58 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const rangeHeader = event.request.headers.get('range');
+        if (rangeHeader) {
+          return cachedRangeResponse(event.request, rangeHeader);
+        }
+        return (await caches.match(event.request)) ||
+          new Response('Recurso no disponible sin conexión.', {
+            status: 503,
+            statusText: 'Offline'
+          });
+      })
   );
 });
+
+async function cachedRangeResponse(request, rangeHeader) {
+  const cachedResponse = await caches.match(new Request(request.url));
+  if (!cachedResponse || !cachedResponse.ok) {
+    return new Response('Audio no disponible sin conexión.', {
+      status: 503,
+      statusText: 'Offline'
+    });
+  }
+
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+  if (!match) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': 'bytes */*' }
+    });
+  }
+
+  const audio = await cachedResponse.arrayBuffer();
+  const size = audio.byteLength;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (start >= size || start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': `bytes */${size}` }
+    });
+  }
+
+  const headers = new Headers(cachedResponse.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(audio.slice(start, end + 1), {
+    status: 206,
+    statusText: 'Partial Content',
+    headers
+  });
+}
 
 // Manejador para mostrar notificaciones del sistema
 self.addEventListener('message', (event) => {

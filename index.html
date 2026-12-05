@@ -60,6 +60,103 @@
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .hidden { display: none !important; }
+        #live-pad-modal:not(.hidden) {
+            position: fixed;
+            inset: 0;
+            z-index: 74;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.82);
+        }
+        #live-pad-modal > div {
+            width: 100%;
+            max-width: 24rem;
+            overflow: hidden;
+            color: #f1f5f9;
+            background: #0f172a;
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            border-radius: 1rem;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+        }
+        #live-pad-modal > div > div:first-child {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px;
+            background: #020617;
+            border-bottom: 1px solid #1e293b;
+        }
+        #live-pad-modal > div > div:first-child > div:last-child {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #live-pad-modal button {
+            min-height: 36px;
+            padding: 6px 10px;
+            color: #e2e8f0;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        #live-pad-modal #btn-stop-live-pad {
+            color: #fff;
+            background: #dc2626;
+            border-color: #ef4444;
+            font-weight: 900;
+        }
+        #live-pad-modal > div > div:last-child { padding: 16px; }
+        #live-pad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+        #live-pad-grid button {
+            min-height: 68px;
+            color: #f8fafc;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 12px;
+            font-size: 1.25rem;
+            font-weight: 900;
+        }
+        #live-pad-grid button[aria-pressed="true"] {
+            color: #020617;
+            background: #D4AF37;
+            border-color: #fef08a;
+            box-shadow: 0 0 16px rgba(212, 175, 55, 0.3);
+        }
+        #pad-settings-modal:not(.hidden) {
+            position: fixed;
+            inset: 0;
+            z-index: 75;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.82);
+        }
+        #pad-settings-modal > div {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 42rem;
+            max-height: 90vh;
+            overflow: hidden;
+            color: #f1f5f9;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 1rem;
+        }
+        #pad-settings-modal > div > div:last-child {
+            max-height: 60vh;
+            overflow-y: auto;
+        }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-900 pb-20">
@@ -3446,7 +3543,9 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+                navigator.serviceWorker.register('./sw.js').catch((error) => {
+                    console.error('No se pudo registrar el modo offline:', error);
+                });
             });
         }
 
@@ -3808,7 +3907,7 @@
         <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
             <div>
                 <h3 id="live-pad-title" class="font-bold text-white text-base">🎹 Live Pad</h3>
-                <p class="text-[11px] text-slate-400 mt-0.5">Toca una nota para cambiar el tono</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Toca una nota para cambiar el tono · Abre la app online una vez para guardar los pads</p>
             </div>
             <div class="flex items-center gap-2">
                 <button id="btn-stop-live-pad" type="button" onclick="stopStandalonePad()" class="bg-red-600 hover:bg-red-500 text-white px-3 py-2 rounded-lg text-xs font-black tracking-wide transition active:scale-95">STOP</button>
