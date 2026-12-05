@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ensayos-app-v27';
+const CACHE_NAME = 'ensayos-app-v28';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -38,9 +38,34 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Estrategia Network-First con fallback a Caché offline
+// Los samples del pad usan caché primero; el resto mantiene Network-First.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin === self.location.origin && requestUrl.pathname.includes('/pads/')) {
+    event.respondWith((async () => {
+      const cachedResponse = await caches.match(new Request(event.request.url));
+      if (cachedResponse) {
+        const rangeHeader = event.request.headers.get('range');
+        return rangeHeader
+          ? cachedRangeResponse(event.request, rangeHeader, cachedResponse)
+          : cachedResponse;
+      }
+
+      const networkResponse = await fetch(event.request);
+      if (networkResponse && networkResponse.status === 200) {
+        caches.open(CACHE_NAME)
+          .then((cache) => cache.put(new Request(event.request.url), networkResponse.clone()))
+          .catch((error) => console.error('No se pudo guardar el audio en caché:', error));
+      }
+      return networkResponse;
+    })().catch(() => new Response('Audio no disponible sin conexión.', {
+      status: 503,
+      statusText: 'Offline'
+    })));
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)
@@ -67,9 +92,9 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-async function cachedRangeResponse(request, rangeHeader) {
-  const cachedResponse = await caches.match(new Request(request.url));
-  if (!cachedResponse || !cachedResponse.ok) {
+async function cachedRangeResponse(request, rangeHeader, cachedResponse = null) {
+  const fullAudioResponse = cachedResponse || await caches.match(new Request(request.url));
+  if (!fullAudioResponse || !fullAudioResponse.ok) {
     return new Response('Audio no disponible sin conexión.', {
       status: 503,
       statusText: 'Offline'
@@ -84,7 +109,7 @@ async function cachedRangeResponse(request, rangeHeader) {
     });
   }
 
-  const audio = await cachedResponse.arrayBuffer();
+  const audio = await fullAudioResponse.arrayBuffer();
   const size = audio.byteLength;
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
   const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
@@ -95,7 +120,7 @@ async function cachedRangeResponse(request, rangeHeader) {
     });
   }
 
-  const headers = new Headers(cachedResponse.headers);
+  const headers = new Headers(fullAudioResponse.headers);
   headers.set('Accept-Ranges', 'bytes');
   headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
   headers.set('Content-Length', String(end - start + 1));
