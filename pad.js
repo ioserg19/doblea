@@ -703,7 +703,7 @@ function renderPadMixChannels() {
                 <span class="text-xs font-black text-amber-300 font-mono tracking-wider">${channelId}</span>
                 <span id="pad-channel-vol-label_${channelId}" class="text-[10px] font-mono font-bold text-slate-300">${Math.round(config.volume * 100)}%</span>
             </div>
-            <div class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2 py-1.5 text-amber-300 font-semibold text-xs">🎼 ${PAD_CHANNEL_INFO[channelId].label}</div>
+            <div class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2 py-1.5 text-amber-300 font-semibold text-xs flex items-center gap-1.5"><span class="app-icon w-3.5 h-3.5 shrink-0" style="--icon: url('./assets/icons/disc-3.svg')" aria-hidden="true"></span>${PAD_CHANNEL_INFO[channelId].label}</div>
             <div class="flex items-center gap-2">
                 <input type="range" id="pad-channel-volume_${channelId}" min="0" max="${volumeLimit}" value="${Math.min(volumeLimit, Math.round(config.volume * 100))}" oninput="setPadChannelVolume('${channelId}', this.value / 100)" class="flex-1 accent-amber-500 cursor-pointer">
             </div>
@@ -753,7 +753,10 @@ function refreshPadPlayButton() {
     const button = document.getElementById('pad-play-btn');
     const on = getPadMix().isPlaying;
     if (!button) return;
-    button.innerHTML = on ? '⏹ Pad' : '🎵 Pad';
+    button.replaceChildren(
+        createAppIcon(on ? 'square' : 'play', 'w-4 h-4'),
+        document.createTextNode(' Pad')
+    );
     button.className = on
         ? 'bg-red-600 hover:bg-red-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition font-bold flex items-center gap-1 shadow-lg shadow-red-600/40 shrink-0'
         : 'bg-slate-800 hover:bg-amber-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm shrink-0';
