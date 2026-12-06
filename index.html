@@ -206,7 +206,7 @@
                 <span>Pad</span>
             </button>
             <button id="btn-install" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition shadow-md shadow-emerald-500/20 active:scale-95">
-                📱 Instalar
+                <span class="app-icon w-4 h-4 inline-block align-middle mr-1" style="--icon: url('./assets/icons/download.svg')" aria-hidden="true"></span>Instalar
             </button>
             <button onclick="manualCloudSync()" title="Sincronizado automáticamente para la banda (Pulsa para forzar)" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-2 transition border border-slate-700/60 shadow-sm active:scale-95">
                 <div class="flex items-center gap-1.5">
@@ -214,7 +214,7 @@
                     <span class="text-[11px] font-semibold text-slate-300" id="cloud-indicator-text">Online</span>
                 </div>
                 <div id="users-online-badge" class="flex items-center gap-1 pl-1.5 border-l border-slate-700 text-slate-400" title="Personas conectadas a la app">
-                    <span class="text-xs">👥</span>
+                    <span class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/users-round.svg')" aria-hidden="true"></span>
                     <span id="users-online-count" class="text-[11px] font-bold text-amber-400 font-mono">1</span>
                 </div>
             </button>
@@ -225,7 +225,7 @@
 
         <div id="new-setlist-alert" class="hidden bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 p-3 rounded-2xl shadow-xl flex items-center justify-between gap-2 border border-amber-400 mb-3 animate-pulse">
             <div class="flex items-center gap-2.5 min-w-0">
-                <span class="text-2xl shrink-0">🔔</span>
+                <span class="app-icon w-5 h-5 shrink-0 text-slate-950" style="--icon: url('./assets/icons/bell-ring.svg')" aria-hidden="true"></span>
                 <div class="min-w-0 truncate">
                     <h4 class="text-xs font-black uppercase tracking-wider">¡Pauta de ensayo publicada!</h4>
                     <p id="new-setlist-alert-text" class="text-xs font-semibold text-slate-900 truncate">Lista de canciones actualizada para el grupo.</p>
@@ -235,7 +235,7 @@
         </div>
 
         <div id="enable-notifications-banner" class="hidden bg-slate-900 border border-amber-500/30 p-2.5 rounded-xl flex items-center justify-between gap-2 mb-3 text-xs">
-            <span class="text-slate-300">🔔 ¿Activar avisos en tu teléfono al publicarse la pauta?</span>
+            <span class="inline-flex items-center gap-1.5 text-slate-300"><span class="app-icon w-4 h-4 text-amber-400" style="--icon: url('./assets/icons/bell-ring.svg')" aria-hidden="true"></span>¿Activar avisos en tu teléfono al publicarse la pauta?</span>
             <button onclick="requestNotificationPermission()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1 rounded-lg transition shrink-0">Activar</button>
         </div>
 
@@ -252,13 +252,13 @@
 
             <div id="backup-menu" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-2">
                 <div class="flex justify-between items-center text-slate-300 font-semibold border-b border-slate-800 pb-1.5">
-                    <span>📦 Copia de Seguridad del Repertorio</span>
-                    <button onclick="toggleBackupMenu()" class="text-slate-500 hover:text-slate-300">✕</button>
+                    <span class="inline-flex items-center gap-1.5"><span class="app-icon w-4 h-4 text-amber-400" style="--icon: url('./assets/icons/archive.svg')" aria-hidden="true"></span>Copia de Seguridad del Repertorio</span>
+                    <button type="button" onclick="toggleBackupMenu()" aria-label="Cerrar copias de seguridad" class="text-slate-500 hover:text-slate-300"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span></button>
                 </div>
                 <div class="flex gap-2 pt-1">
-                    <button onclick="exportRepertoire()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-amber-300 py-1.5 px-3 rounded-lg font-medium transition text-center">⬇️ Descargar Backup (.json)</button>
+                    <button onclick="exportRepertoire()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-amber-300 py-1.5 px-3 rounded-lg font-medium transition text-center inline-flex items-center justify-center gap-1.5"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/download.svg')" aria-hidden="true"></span> Descargar Backup (.json)</button>
                     <label class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 px-3 rounded-lg font-medium transition text-center cursor-pointer">
-                        ⬆️ Restaurar Backup
+                        <span class="app-icon w-4 h-4 inline-block align-middle mr-1" style="--icon: url('./assets/icons/upload.svg')" aria-hidden="true"></span>Restaurar Backup
                         <input type="file" accept=".json" onchange="importRepertoire(event)" class="hidden">
                     </label>
                 </div>
@@ -275,14 +275,14 @@
                 </button>
                 <div class="flex items-center gap-1.5">
                     <button onclick="openQuickLyricsEditor()" title="Editar letra y acordes al vuelo" class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition active:scale-95">
-                        <span>✏️</span> <span class="hidden xs:inline">Letra</span>
+                        <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/pencil.svg')" aria-hidden="true"></span> <span class="hidden xs:inline">Letra</span>
                     </button>
                     <div class="bg-slate-900 border border-slate-800 rounded-lg flex items-center p-0.5">
                         <button onclick="changeFontSize(-1)" title="Reducir letra" class="px-2 py-1 text-xs text-slate-300 hover:text-white font-bold hover:bg-slate-800 rounded">A-</button>
                         <span id="font-size-label" class="text-[11px] text-slate-500 px-1 font-mono">100%</span>
                         <button onclick="changeFontSize(1)" title="Aumentar letra" class="px-2 py-1 text-xs text-slate-300 hover:text-white font-bold hover:bg-slate-800 rounded">A+</button>
                     </div>
-                    <button onclick="toggleFullScreen()" title="Pantalla Completa" class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-400 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">⛶</button>
+                    <button type="button" onclick="toggleFullScreen()" title="Pantalla Completa" aria-label="Pantalla completa" class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-400 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/maximize.svg')" aria-hidden="true"></span></button>
                 </div>
             </div>
             
@@ -305,7 +305,7 @@
                         <div class="text-right flex flex-col items-end gap-1">
                             <div class="flex items-center gap-1.5">
                                 <span id="view-tone-badge" class="bg-amber-500 text-slate-950 text-xs px-2.5 py-1 rounded-full font-mono font-black shadow-sm whitespace-nowrap">C</span>
-                                <span id="view-singer-badge" class="bg-amber-500/20 text-amber-300 text-xs px-2.5 py-1 rounded-full font-semibold border border-amber-500/30 whitespace-nowrap">Cantante</span>
+                                <span id="view-singer-badge" class="inline-flex items-center gap-1.5 bg-amber-500/20 text-amber-300 text-xs px-2.5 py-1 rounded-full font-semibold border border-amber-500/30 whitespace-nowrap">Cantante</span>
                             </div>
                             <span id="view-rhythm-badge" class="text-[10px] text-slate-400 font-mono"></span>
                         </div>
@@ -314,17 +314,17 @@
 
                 <div id="viewer-youtube-mini" class="hidden pt-1 border-t border-slate-800/60">
                     <div class="flex items-center gap-2">
-                        <a id="viewer-youtube-link" href="#" target="_blank" title="Abrir en YouTube" class="relative group rounded-lg overflow-hidden border border-slate-700 hover:border-red-500 shadow-sm shrink-0 inline-block">
+                        <a id="viewer-youtube-link" href="#" target="_blank" title="Abrir en YouTube" aria-label="Abrir video en YouTube" class="relative group rounded-lg overflow-hidden border border-slate-700 hover:border-red-500 shadow-sm shrink-0 inline-block">
                             <img id="viewer-mini-thumb" src="" alt="Video" class="w-14 h-9 object-cover group-hover:scale-105 transition block">
                             <div class="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/20 transition">
-                                <span class="w-5 h-5 bg-red-600 rounded-full flex items-center justify-center text-white text-[10px] shadow">▶</span>
+                                <span class="w-5 h-5 bg-red-600 rounded-full flex items-center justify-center text-white shadow"><span class="app-icon w-3 h-3" style="--icon: url('./assets/icons/play.svg')" aria-hidden="true"></span></span>
                             </div>
                         </a>
                         <button type="button" onclick="toggleViewerEmbeddedVideo()" id="btn-toggle-embed" title="Ver / Ocultar reproductor aquí" class="bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs px-2.5 py-1.5 rounded-xl transition font-semibold flex items-center gap-1 shadow-sm shrink-0">
-                            <span>📺</span> <span id="toggle-embed-text">Reproducir</span>
+                            <span id="toggle-embed-icon" class="app-icon w-4 h-4" style="--icon: url('./assets/icons/play.svg')" aria-hidden="true"></span> <span id="toggle-embed-text">Reproducir</span>
                         </button>
-                        <button id="pad-play-btn" onclick="togglePadMix()" title="Activar/desactivar Pad Ambiental" class="bg-slate-800 hover:bg-amber-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm shrink-0">🎵 Pad</button>
-                        <button onclick="openPadSettings()" title="Ajustes del Mezclador Pad" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg transition font-bold shadow-sm shrink-0">🎛️</button>
+                        <button id="pad-play-btn" onclick="togglePadMix()" title="Activar/desactivar Pad Ambiental" class="bg-slate-800 hover:bg-amber-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm shrink-0"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/play.svg')" aria-hidden="true"></span> Pad</button>
+                        <button type="button" onclick="openPadSettings()" title="Ajustes del Mezclador Pad" aria-label="Ajustes del Mezclador Pad" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-lg transition flex items-center justify-center shadow-sm shrink-0"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/sliders-horizontal.svg')" aria-hidden="true"></span></button>
                     </div>
                     <div id="viewer-youtube-embed-container" class="hidden mt-2 rounded-xl overflow-hidden border border-slate-700 bg-black aspect-video max-w-sm shadow-2xl">
                         <iframe id="viewer-youtube-iframe" class="w-full h-full" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
@@ -332,7 +332,7 @@
                 </div>
 
                 <div id="view-notes-box" class="hidden bg-amber-500/10 border-l-2 border-amber-400 p-2 rounded-r-lg text-xs text-amber-200/90 font-mono">
-                    💡 <span id="view-notes-text"></span>
+                    <span class="app-icon w-4 h-4 shrink-0" style="--icon: url('./assets/icons/sticky-note.svg')" aria-hidden="true"></span><span id="view-notes-text"></span>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 border-t border-slate-800">
@@ -342,11 +342,11 @@
                             <span id="autoscroll-speed-label" class="text-xs font-bold text-slate-300 font-mono">Vel: 2</span>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button onclick="adjustScrollSpeed(-1)" title="Más lento" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold transition">🐢</button>
+                            <button onclick="adjustScrollSpeed(-1)" title="Más lento" aria-label="Más lento" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/turtle.svg')" aria-hidden="true"></span></button>
                             <button id="autoscroll-btn" onclick="toggleAutoScroll()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-black transition active:scale-95 flex items-center gap-1">
-                                <span id="autoscroll-icon">▶</span> <span id="autoscroll-text">Scroll</span>
+                                <span id="autoscroll-icon" class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/play.svg')" aria-hidden="true"></span> <span id="autoscroll-text">Scroll</span>
                             </button>
-                            <button onclick="adjustScrollSpeed(1)" title="Más rápido" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold transition">🐇</button>
+                            <button onclick="adjustScrollSpeed(1)" title="Más rápido" aria-label="Más rápido" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-lg text-xs font-bold transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/zap.svg')" aria-hidden="true"></span></button>
                         </div>
                     </div>
                 </div>
@@ -356,7 +356,7 @@
                         <div class="grid grid-cols-2 gap-3 items-end">
                             <div id="live-tone-controls" class="min-w-0 col-span-2">
                                 <div class="flex items-center justify-between gap-2 mb-2">
-                                    <span class="text-[11px] uppercase tracking-wide text-slate-400 font-bold">🎵 Tono en vivo</span>
+                                    <span class="text-[11px] uppercase tracking-wide text-slate-400 font-bold inline-flex items-center gap-1.5"><span class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/piano.svg')" aria-hidden="true"></span>Tono en vivo</span>
                                     <span id="current-tone-label" class="text-amber-400 font-mono font-bold text-sm bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-700">C</span>
                                 </div>
                                 <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
@@ -366,22 +366,22 @@
                                 </div>
                             </div>
                             <div id="viewer-singer-version-control" class="hidden min-w-0">
-                                <label for="viewer-singer-version-select" class="block text-[11px] uppercase tracking-wide text-slate-400 font-bold mb-2">🎤 Cantante</label>
+                                <label for="viewer-singer-version-select" class="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-slate-400 font-bold mb-2"><span class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/mic.svg')" aria-hidden="true"></span> Cantante</label>
                                 <select id="viewer-singer-version-select" onchange="selectViewerSingerVersion(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 h-9 text-xs text-white focus:outline-none focus:border-amber-500 transition"></select>
                             </div>
                         </div>
 
                         <button onclick="saveSongEdits()" class="w-full mt-3 pt-2.5 border-t border-slate-800 bg-transparent text-amber-300 hover:text-amber-200 text-xs font-bold transition flex items-center justify-center gap-2">
-                            <span>💾</span> Guardar tono para este cantante
+                            <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/save.svg')" aria-hidden="true"></span> Guardar tono para este cantante
                         </button>
                     </div>
                     
                     <div class="grid grid-cols-2 gap-2">
                         <button onclick="addToCurrentSetlist()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
-                            📌 Agregar a Setlist
+                            <span class="inline-flex items-center justify-center gap-1.5"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/bookmark-plus.svg')" aria-hidden="true"></span>Agregar a Setlist</span>
                         </button>
                         <button onclick="duplicateForAnotherSinger()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-semibold transition" title="Crea una copia para otro vocalista manteniendo la letra">
-                            👥 Clonar para vocalista
+                            <span class="inline-flex items-center justify-center gap-1.5"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/copy.svg')" aria-hidden="true"></span>Clonar para vocalista</span>
                         </button>
                     </div>
                 </div>
@@ -391,7 +391,7 @@
                 <!-- Barra de navegación inferior en vivo con títulos abreviados y seguros -->
                 <div id="stage-nav-bar" class="hidden sticky bottom-16 z-40 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 p-2.5 rounded-2xl shadow-2xl flex items-center justify-between gap-2 max-w-full overflow-hidden">
                     <button id="nav-prev-btn" onclick="navigateSetlist(-1)" class="flex-1 min-w-0 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none text-slate-200 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1">
-                        <span class="shrink-0">◀</span>
+                        <span class="app-icon w-4 h-4 shrink-0" style="--icon: url('./assets/icons/chevron-left.svg')" aria-hidden="true"></span>
                         <span class="truncate max-w-[90px] xs:max-w-[130px] sm:max-w-[180px]" id="nav-prev-text">Anterior</span>
                     </button>
                     <div class="px-2 text-center select-none shrink-0">
@@ -400,7 +400,7 @@
                     </div>
                     <button id="nav-next-btn" onclick="navigateSetlist(1)" class="flex-1 min-w-0 bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:pointer-events-none text-slate-950 py-2.5 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1 shadow-lg shadow-amber-500/20">
                         <span class="truncate max-w-[90px] xs:max-w-[130px] sm:max-w-[180px]" id="nav-next-text">Siguiente</span>
-                        <span class="shrink-0">▶</span>
+                        <span class="app-icon w-4 h-4 shrink-0" style="--icon: url('./assets/icons/chevron-right.svg')" aria-hidden="true"></span>
                     </button>
                 </div>
             </div>
@@ -424,12 +424,12 @@
 
                 <div class="flex flex-col sm:flex-row gap-2 pt-1 border-t border-slate-800/80">
                     <button id="btn-start-show" onclick="startSetlistShow()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 px-3 rounded-xl text-xs md:text-sm transition flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 active:scale-98">
-                        <span>▶️</span> INICIAR ENSAYO
+                        <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/play.svg')" aria-hidden="true"></span> INICIAR ENSAYO
                     </button>
 
                     <div class="flex gap-1.5">
                         <button onclick="publishAndNotifySetlist()" title="Notificar a la aplicación de todos los integrantes" class="flex-1 sm:flex-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 px-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow shadow-amber-500/30">
-                            <span>📢</span> <span>Notificar Pauta</span>
+                            <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/bell-ring.svg')" aria-hidden="true"></span> <span>Notificar Pauta</span>
                         </button>
                         <button onclick="notifyGroupWhatsApp()" title="Enviar resumen por WhatsApp al grupo" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1 transition active:scale-95 shadow shadow-emerald-900/30">
                             <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true">
@@ -437,8 +437,8 @@
                             </svg>
                             <span class="hidden xs:inline">WhatsApp</span>
                         </button>
-                        <button onclick="shareSetlistNative()" title="Compartir o copiar lista de canciones" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1 transition active:scale-95">
-                            <span>📲</span>
+                        <button onclick="shareSetlistNative()" title="Compartir o copiar lista de canciones" aria-label="Compartir o copiar lista de canciones" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1 transition active:scale-95">
+                            <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/share-2.svg')" aria-hidden="true"></span>
                         </button>
                     </div>
                 </div>
@@ -475,17 +475,17 @@
                     <div class="space-y-2 bg-slate-900/60 p-3 rounded-2xl border border-slate-800">
                         <div class="flex items-center justify-between">
                             <label class="block text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                                <span class="text-red-500 font-bold">▶</span> Video de Referencia en YouTube <span class="text-slate-400 font-normal text-[11px]">(Opcional)</span>
+                                <span class="app-icon w-4 h-4 text-red-500" style="--icon: url('./assets/icons/video.svg')" aria-hidden="true"></span> Video de Referencia en YouTube <span class="text-slate-400 font-normal text-[11px]">(Opcional)</span>
                             </label>
                             <span class="text-[10px] text-slate-400 font-mono">Búsqueda / Enlace</span>
                         </div>
                         <div class="flex gap-2">
                             <input type="text" id="new-youtube-query" oninput="handleYouTubeInput('new')" placeholder="Título de canción o pega enlace..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                             <button type="button" onclick="pasteYouTubeLink('new')" title="Pegar enlace del portapapeles" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1">
-                                <span>📋</span> Pegar
+                                <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/copy.svg')" aria-hidden="true"></span> Pegar
                             </button>
                             <button type="button" onclick="searchYouTube('new')" class="bg-red-600 hover:bg-red-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1 shadow-sm active:scale-95">
-                                <span>🔍</span> Buscar
+                                <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/search.svg')" aria-hidden="true"></span> Buscar
                             </button>
                         </div>
 
@@ -497,7 +497,7 @@
                                     <span id="new-preview-vid-channel" class="text-[10px] text-slate-400 truncate block">YouTube</span>
                                 </div>
                             </div>
-                            <button type="button" onclick="clearSelectedYouTube('new')" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1 transition font-bold shrink-0">✕ Quitar</button>
+                            <button type="button" onclick="clearSelectedYouTube('new')" aria-label="Quitar video seleccionado" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1 transition font-bold shrink-0 inline-flex items-center gap-1"><span class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span> Quitar</button>
                         </div>
 
                         <div id="new-youtube-results-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto p-2 bg-slate-950/80 border border-slate-800 rounded-xl no-scrollbar"></div>
@@ -510,7 +510,7 @@
                         <div class="space-y-1">
                             <div class="flex items-center justify-between">
                                 <label class="block text-xs font-medium text-slate-300">Tono Base *</label>
-                                <span id="new-tone-relative-hint" class="text-[11px] text-amber-400/90 font-mono">💡 Relativo: Em</span>
+                                <span id="new-tone-relative-hint" class="text-[11px] text-amber-400/90 font-mono">Relativo: Em</span>
                             </div>
                             <div class="flex gap-1.5 items-center">
                                 <select id="new-tone-root" onchange="syncNewSongTone()" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white font-bold font-mono focus:outline-none focus:border-amber-500">
@@ -526,8 +526,8 @@
                         <div>
                             <label class="block text-xs font-medium text-slate-300 mb-1">Ritmo</label>
                             <select id="new-rhythm" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
-                                <option value="Rápida">⚡ Rápida</option>
-                                <option value="Lenta">🐢 Lenta</option>
+                                <option value="Rápida">Rápida</option>
+                                <option value="Lenta">Lenta</option>
                             </select>  
                         </div>
                     </div>
@@ -538,17 +538,17 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Notas para la banda (Opcional)</label>
+                        <label for="new-notes" class="block text-xs font-medium text-slate-300 mb-1 inline-flex items-center gap-1.5"><span class="app-icon w-3.5 h-3.5 text-amber-400" style="--icon: url('./assets/icons/sticky-note.svg')" aria-hidden="true"></span>Notas para la banda (Opcional)</label>
                         <input type="text" id="new-notes" placeholder="Ej. Entra solo teclado; final en corte seco..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                     </div>
 
                     <div class="space-y-1.5 pt-1">
                         <div class="flex items-center justify-between">
                             <label class="block text-xs font-bold text-amber-300 flex items-center gap-1">
-                                <span>🎸</span> Círculo Armónico (<span id="new-song-tone-badge" class="font-mono">G</span>):
+                                Círculo Armónico (<span id="new-song-tone-badge" class="font-mono">G</span>):
                             </label>
                             <button type="button" onclick="autoFormatTabsToBrackets('new-lyrics')" class="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition active:scale-95">
-                                <span>🪄</span> Auto-convertir texto de Internet a [Acordes]
+                                <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/wand-sparkles.svg')" aria-hidden="true"></span> Auto-convertir texto de Internet a [Acordes]
                             </button>
                         </div>
                         <div id="new-song-harmonic-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
@@ -584,10 +584,10 @@
         
         <div class="p-3 border-b border-slate-800 flex justify-between items-center bg-slate-950 shrink-0">
             <div>
-                <h3 class="font-bold text-white text-sm flex items-center gap-1.5"><span>✏️ Editor de Canción</span></h3>
+                <h3 class="font-bold text-white text-sm flex items-center gap-1.5"><span class="app-icon w-4 h-4 text-amber-400" style="--icon: url('./assets/icons/pencil.svg')" aria-hidden="true"></span>Editor de Canción</h3>
                 <p id="quick-lyrics-song-title" class="text-xs text-amber-400 font-mono font-semibold truncate">Canción</p>
             </div>
-            <button onclick="closeQuickLyricsModal()" class="text-slate-400 hover:text-white p-1 text-sm font-bold">✕</button>
+            <button type="button" onclick="closeQuickLyricsModal()" aria-label="Cerrar editor de canción" class="text-slate-400 hover:text-white p-1 text-sm font-bold"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span></button>
         </div>
         
         <div class="flex-1 overflow-y-auto p-3 space-y-3">
@@ -604,17 +604,17 @@
                 <div class="col-span-2 space-y-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800">
                     <div class="flex items-center justify-between">
                         <label class="block text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <span class="text-red-500 font-bold">▶</span> Video de Referencia en YouTube <span class="text-slate-400 font-normal text-[11px]">(Opcional)</span>
+                            <span class="app-icon w-4 h-4 text-red-500" style="--icon: url('./assets/icons/video.svg')" aria-hidden="true"></span> Video de Referencia en YouTube <span class="text-slate-400 font-normal text-[11px]">(Opcional)</span>
                         </label>
                         <span class="text-[10px] text-slate-400 font-mono">Búsqueda / Enlace</span>
                     </div>
                     <div class="flex gap-2">
                         <input type="text" id="edit-youtube-query" oninput="handleYouTubeInput('edit')" placeholder="Título de canción o pega enlace..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
                         <button type="button" onclick="pasteYouTubeLink('edit')" title="Pegar enlace del portapapeles" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1">
-                            <span>📋</span> Pegar
+                            <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/copy.svg')" aria-hidden="true"></span> Pegar
                         </button>
                         <button type="button" onclick="searchYouTube('edit')" class="bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1 shadow-sm active:scale-95">
-                            <span>🔍</span> Buscar
+                            <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/search.svg')" aria-hidden="true"></span> Buscar
                         </button>
                     </div>
 
@@ -626,7 +626,7 @@
                                 <span id="edit-preview-vid-channel" class="text-[10px] text-slate-400 truncate block">YouTube</span>
                             </div>
                         </div>
-                        <button type="button" onclick="clearSelectedYouTube('edit')" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1 transition font-bold shrink-0">✕ Quitar</button>
+                        <button type="button" onclick="clearSelectedYouTube('edit')" aria-label="Quitar video seleccionado" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1 transition font-bold shrink-0 inline-flex items-center gap-1"><span class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span> Quitar</button>
                     </div>
 
                     <div id="edit-youtube-results-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 bg-slate-900/90 border border-slate-800 rounded-xl no-scrollbar"></div>
@@ -646,7 +646,7 @@
                 <div class="col-span-2 sm:col-span-1 space-y-1">
                     <div class="flex items-center justify-between">
                         <label class="block text-slate-400">Tono Base</label>
-                        <span id="quick-edit-tone-relative-hint" class="text-[10px] text-amber-400 font-mono">💡 Relativo: Am</span>
+                        <span id="quick-edit-tone-relative-hint" class="text-[10px] text-amber-400 font-mono">Relativo: Am</span>
                     </div>
                     <div class="flex gap-1 items-center">
                         <select id="quick-edit-tone-root" onchange="syncQuickEditTone()" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono focus:border-amber-500 outline-none text-xs">
@@ -664,7 +664,7 @@
                     <input type="text" id="quick-edit-rhythm" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500 outline-none">
                 </div>
                 <div class="col-span-2">
-                    <label class="block text-slate-400 mb-1">Notas</label>
+                    <label for="quick-edit-notes" class="block text-slate-400 mb-1 inline-flex items-center gap-1.5"><span class="app-icon w-3.5 h-3.5 text-amber-400" style="--icon: url('./assets/icons/sticky-note.svg')" aria-hidden="true"></span>Notas</label>
                     <input type="text" id="quick-edit-notes" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500 outline-none">
                 </div>
             </div>
@@ -693,7 +693,7 @@
                     <button type="button" onclick="insertChordAtCursor('[Solo]\n', 'quick-lyrics-textarea')" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-semibold text-[11px] shrink-0">[Solo]</button>
                 </div>
                 <button type="button" onclick="autoFormatTabsToBrackets('quick-lyrics-textarea')" class="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-lg font-bold flex items-center gap-1 shrink-0 transition active:scale-95">
-                    <span>🪄</span> Auto-formato
+                    <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/wand-sparkles.svg')" aria-hidden="true"></span> Auto-formato
                 </button>
             </div>
 
@@ -704,7 +704,7 @@
 
         <div class="p-3 border-t border-slate-800 bg-slate-950 flex justify-end gap-2 shrink-0">
             <button onclick="closeQuickLyricsModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">Cancelar</button>
-            <button onclick="saveQuickLyrics()" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-md shadow-amber-500/20">💾 Guardar Correcciones</button>
+            <button onclick="saveQuickLyrics()" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-md shadow-amber-500/20 inline-flex items-center gap-1.5"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/save.svg')" aria-hidden="true"></span>Guardar Correcciones</button>
         </div>
 
     </div>
@@ -1165,7 +1165,7 @@
                 const fullTone = rootVal;
                 if (hiddenTone) hiddenTone.value = fullTone;
                 const rel = getRelativeTone(fullTone);
-                if (hint) hint.innerText = rel ? `💡 Relativo Menor: ${rel}` : '';
+                if (hint) hint.innerText = rel ? `Relativo Menor: ${rel}` : '';
                 return fullTone;
             } else {
                 if (majorBtn) majorBtn.className = "px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white";
@@ -1176,8 +1176,8 @@
                 const rootIdx = chromaticScale.indexOf(normalizeNote(rootVal));
                 const dom7 = rootIdx !== -1 ? chromaticScale[(rootIdx + 7) % 12] + '7' : '';
                 if (hint) {
-                    if (dom7 && rel) hint.innerText = `💡 Dominante: ${dom7} • Relativo: ${rel}`;
-                    else if (rel) hint.innerText = `💡 Relativo Mayor: ${rel}`;
+                    if (dom7 && rel) hint.innerText = `Dominante: ${dom7} • Relativo: ${rel}`;
+                    else if (rel) hint.innerText = `Relativo Mayor: ${rel}`;
                     else hint.innerText = '';
                 }
                 return fullTone;
@@ -1502,8 +1502,7 @@
                 if (ytIframe) ytIframe.src = "";
                 const ytEmbed = document.getElementById('viewer-youtube-embed-container');
                 if (ytEmbed) ytEmbed.classList.add('hidden');
-                const toggleBtnText = document.getElementById('toggle-embed-text');
-                if (toggleBtnText) toggleBtnText.innerText = "Reproducir";
+                setViewerEmbeddedVideoButton(false);
             }
 
             if (!fromHistory) {
@@ -1569,20 +1568,20 @@
             allSingers.forEach((singer, idx) => {
                 const btn = document.createElement('button');
                 btn.className = `singer-chip px-3 py-1.5 rounded-full whitespace-nowrap text-xs font-semibold transition ${idx === 0 ? 'bg-amber-500 text-slate-950 shadow-sm shadow-amber-500/30' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'}`;
-                btn.innerText = singer === 'todos' ? '🎤 Todos' : singer;
+                btn.append(createAppIcon('mic', 'w-3.5 h-3.5'), document.createTextNode(singer === 'todos' ? 'Todos' : singer));
                 btn.onclick = (e) => filterBySinger(singer, e.currentTarget);
                 container.appendChild(btn);
             });
 
             const btnFast = document.createElement('button');
             btnFast.className = "singer-chip px-3 py-1.5 rounded-full whitespace-nowrap text-xs font-semibold transition bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
-            btnFast.innerText = "⚡ Rápidas";
+            btnFast.append(createAppIcon('zap', 'w-3.5 h-3.5'), document.createTextNode('Rápidas'));
             btnFast.onclick = (e) => filterByRhythm("Rápida", e.currentTarget);
             container.appendChild(btnFast);
 
             const btnSlow = document.createElement('button');
             btnSlow.className = "singer-chip px-3 py-1.5 rounded-full whitespace-nowrap text-xs font-semibold transition bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
-            btnSlow.innerText = "🐢 Lentas";
+            btnSlow.append(createAppIcon('turtle', 'w-3.5 h-3.5'), document.createTextNode('Lentas'));
             btnSlow.onclick = (e) => filterByRhythm("Lenta", e.currentTarget);
             container.appendChild(btnSlow);
         }
@@ -1600,17 +1599,36 @@
         function createAppIcon(iconName, className = 'w-4 h-4') {
             const iconFiles = {
                 archive: 'archive.svg',
+                bookmarkPlus: 'bookmark-plus.svg',
+                circleCheck: 'circle-check.svg',
+                chevronLeft: 'chevron-left.svg',
                 chevronDown: 'chevron-down.svg',
+                chevronRight: 'chevron-right.svg',
                 chevronUp: 'chevron-up.svg',
                 circlePlus: 'circle-plus.svg',
                 copy: 'copy.svg',
                 disc: 'disc-3.svg',
+                download: 'download.svg',
+                externalLink: 'external-link.svg',
                 listMusic: 'list-music.svg',
+                maximize: 'maximize.svg',
+                mic: 'mic.svg',
+                pause: 'pause.svg',
                 pencil: 'pencil.svg',
                 piano: 'piano.svg',
                 play: 'play.svg',
+                refreshCw: 'refresh-cw.svg',
+                save: 'save.svg',
                 search: 'search.svg',
+                square: 'square.svg',
+                stickyNote: 'sticky-note.svg',
                 trash: 'trash.svg',
+                turtle: 'turtle.svg',
+                upload: 'upload.svg',
+                users: 'users-round.svg',
+                video: 'video.svg',
+                wandSparkles: 'wand-sparkles.svg',
+                zap: 'zap.svg',
                 x: 'x.svg'
             };
             const iconFile = iconFiles[iconName];
@@ -1621,6 +1639,15 @@
             icon.style.setProperty('--icon', `url("./assets/icons/${iconFile}")`);
             icon.setAttribute('aria-hidden', 'true');
             return icon;
+        }
+
+        function setSingerBadge(singer) {
+            const badge = document.getElementById('view-singer-badge');
+            if (!badge) return;
+            badge.replaceChildren(
+                createAppIcon('mic', 'w-3.5 h-3.5 shrink-0'),
+                document.createTextNode(String(singer || 'Sin cantante'))
+            );
         }
 
         function renderLibrary(list, singerToOpen = null) {
@@ -1733,7 +1760,7 @@
                 singerToneVersions.forEach(version => {
                     const singerTone = document.createElement('span');
                     singerTone.className = "inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-200 px-2 py-0.5 rounded-lg text-[10px] font-semibold";
-                    singerTone.appendChild(document.createTextNode(`🎤 ${String(version.singer || 'Sin asignar')}`));
+                    singerTone.append(createAppIcon('mic', 'w-3 h-3 shrink-0'), document.createTextNode(String(version.singer || 'Sin asignar')));
 
                     const tone = document.createElement('span');
                     tone.className = "font-mono text-amber-400";
@@ -1950,9 +1977,9 @@
             };
             transposeSteps = 0;
             renderViewerSingerSelector(catalogSong, version.key);
-            document.getElementById('view-singer-badge').innerText = `🎤 ${version.singer}`;
+            setSingerBadge(version.singer);
             document.getElementById('current-tone-label').innerText = versionTone;
-            document.getElementById('view-tone-badge').innerText = `🎵 ${versionTone}`;
+            document.getElementById('view-tone-badge').innerText = versionTone;
             startVisualMetronome(activeSong.bpm);
             renderChordChart();
         }
@@ -1997,7 +2024,7 @@
 
             document.getElementById('view-title').innerText = activeSong.title;
             document.getElementById('view-artist').innerText = "Original: " + activeSong.artist;
-            document.getElementById('view-singer-badge').innerText = "🎤 " + (activeSong.singer || 'Sin cantante');
+            setSingerBadge(activeSong.singer);
             document.getElementById('view-rhythm-badge').innerText = activeSong.rhythm || '';
             
             const notesBox = document.getElementById('view-notes-box');
@@ -2015,7 +2042,7 @@
             }
             const viewToneBadge = document.getElementById('view-tone-badge');
             if (viewToneBadge) {
-                viewToneBadge.innerText = "🎵 " + baseTone;
+                viewToneBadge.innerText = baseTone;
             }
 
             const mgmtPanel = document.getElementById('library-management-panel');
@@ -2051,11 +2078,10 @@
             const ytMiniTitle = document.getElementById('viewer-mini-title');
             const ytIframe = document.getElementById('viewer-youtube-iframe');
             const ytEmbedContainer = document.getElementById('viewer-youtube-embed-container');
-            const toggleBtnText = document.getElementById('toggle-embed-text');
 
             if (ytIframe) ytIframe.src = "";
             if (ytEmbedContainer) ytEmbedContainer.classList.add('hidden');
-            if (toggleBtnText) toggleBtnText.innerText = "Reproducir";
+            setViewerEmbeddedVideoButton(false);
 
             const youtubeWatchUrl = getYouTubeWatchUrl(activeSong.youtubeUrl);
             if (youtubeWatchUrl) {
@@ -2064,7 +2090,7 @@
                 const vId = extractYouTubeId(youtubeWatchUrl);
                 ytMiniThumb.src = getYouTubeThumbnailUrl(vId);
                 if (ytMiniTitle) {
-                    ytMiniTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Ver en YouTube ▶';
+                    ytMiniTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Ver en YouTube';
                 }
                 ytMiniContainer.classList.remove('hidden');
             } else {
@@ -2159,7 +2185,7 @@
             let newTone = transposeChord(baseTone, transposeSteps);
             document.getElementById('current-tone-label').innerText = newTone;
             const viewToneBadge = document.getElementById('view-tone-badge');
-            if (viewToneBadge) viewToneBadge.innerText = "🎵 " + newTone;
+            if (viewToneBadge) viewToneBadge.innerText = newTone;
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
@@ -2171,7 +2197,7 @@
             let baseTone = activeSong.currentToneInSession || activeSong.tone || 'C';
             document.getElementById('current-tone-label').innerText = baseTone;
             const viewToneBadge = document.getElementById('view-tone-badge');
-            if (viewToneBadge) viewToneBadge.innerText = "🎵 " + baseTone;
+            if (viewToneBadge) viewToneBadge.innerText = baseTone;
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
@@ -2278,7 +2304,7 @@
             if (!activeSong || !activeSong.lyrics) {
                 const emptyMessage = document.createElement('p');
                 emptyMessage.className = "text-slate-500 text-center py-6";
-                emptyMessage.textContent = 'Sin letra cargada. Pulsa "✏️ Letra" para agregarla.';
+                emptyMessage.textContent = 'Sin letra cargada. Pulsa "Letra" para agregarla.';
                 container.appendChild(emptyMessage);
                 return;
             }
@@ -2375,7 +2401,7 @@
             const text = document.getElementById('autoscroll-text');
 
             btn.className = "bg-red-500 hover:bg-red-400 text-white px-3 py-1.5 rounded-lg text-xs font-black transition active:scale-95 flex items-center gap-1 shadow-md shadow-red-500/30";
-            icon.innerText = "⏸";
+            icon.style.setProperty('--icon', "url('./assets/icons/pause.svg')");
             text.innerText = "Pausar";
 
             let step = autoScrollSpeed; 
@@ -2397,7 +2423,7 @@
             const text = document.getElementById('autoscroll-text');
             if (btn) {
                 btn.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-black transition active:scale-95 flex items-center gap-1";
-                icon.innerText = "▶";
+                icon.style.setProperty('--icon', "url('./assets/icons/play.svg')");
                 text.innerText = "Scroll";
             }
         }
@@ -2473,7 +2499,7 @@
 
             // Grupo 1: Pautas Activas
             const groupActive = document.createElement('optgroup');
-            groupActive.label = "📋 Pautas Activas";
+            groupActive.label = "Pautas Activas";
             activeLists.forEach(s => {
                 const opt = document.createElement('option');
                 opt.value = s.id;
@@ -2486,12 +2512,12 @@
             // Grupo 2: Historial / Archivadas
             if (archivedLists.length > 0) {
                 const groupArchived = document.createElement('optgroup');
-                groupArchived.label = "📦 Historial / Archivadas";
+                groupArchived.label = "Historial / Archivadas";
                 archivedLists.forEach(s => {
                     const opt = document.createElement('option');
                     opt.value = s.id;
                     const topSinger = getTopSingerForSetlist(s);
-                    let label = `📦 ${s.name}`;
+                    let label = s.name;
                     if (topSinger && !s.name.toLowerCase().includes(topSinger.toLowerCase())) {
                         label += ` (${topSinger})`;
                     }
@@ -2532,7 +2558,7 @@
                 const finalArchiveName = await appPrompt(
                     "Nombre con el que se guardará en el Historial:",
                     suggestedName,
-                    "📦 Archivar Pauta de Ensayo"
+                    "Archivar Pauta de Ensayo"
                 );
                 if (!finalArchiveName || !finalArchiveName.trim()) return;
 
@@ -2578,7 +2604,7 @@
         }
 
         async function createNewSetlist() {
-            const name = await appPrompt('Nombre de la nueva pauta de ensayo:', `Pauta Ensayo ${setlists.length + 1}`, '➕ Nueva Pauta');
+            const name = await appPrompt('Nombre de la nueva pauta de ensayo:', `Pauta Ensayo ${setlists.length + 1}`, 'Nueva Pauta');
             if (!name || !name.trim()) return;
             const newSetlist = {
                 id: "setlist_" + Date.now(),
@@ -2597,7 +2623,7 @@
 
         async function renameCurrentSetlist() {
             const active = getActiveSetlist();
-            const newName = await appPrompt(`Nuevo nombre para la pauta:`, active.name, '✏️ Renombrar Pauta');
+            const newName = await appPrompt(`Nuevo nombre para la pauta:`, active.name, 'Renombrar Pauta');
             if (!newName || !newName.trim()) return;
             active.name = newName.trim();
             saveData();
@@ -2636,7 +2662,7 @@
                 }
                 return;
             }
-            const ok = await appConfirm(`¿Estás seguro de eliminar por completo la pauta "${active.name}"?`, '🗑️ Eliminar Pauta');
+            const ok = await appConfirm(`¿Estás seguro de eliminar por completo la pauta "${active.name}"?`, 'Eliminar Pauta');
             if (ok) {
                 setlists = setlists.filter(s => s.id !== active.id);
                 activeSetlistId = setlists[0].id;
@@ -2687,8 +2713,8 @@
                 archiveDetails.appendChild(archiveTitle);
                 if (topSinger) {
                     const singerLabel = document.createElement('span');
-                    singerLabel.className = "text-[10px] text-amber-400 font-semibold block";
-                    singerLabel.textContent = `🎤 Cantante principal: ${topSinger}`;
+                    singerLabel.className = "inline-flex items-center gap-1 text-[10px] text-amber-400 font-semibold";
+                    singerLabel.append(createAppIcon('mic', 'w-3 h-3 shrink-0'), document.createTextNode(`Cantante principal: ${topSinger}`));
                     archiveDetails.appendChild(singerLabel);
                 }
                 archiveSummary.append(archiveIcon, archiveDetails);
@@ -2759,6 +2785,7 @@
                 playlistBanner.href = playlistInfo.url;
                 playlistBanner.target = "_blank";
                 playlistBanner.rel = "noopener noreferrer";
+                playlistBanner.setAttribute('aria-label', `Abrir playlist de YouTube con ${playlistInfo.count} temas`);
                 playlistBanner.className = "flex items-center justify-between bg-red-950/40 hover:bg-red-900/50 border border-red-500/40 p-2.5 rounded-xl transition group shadow-md";
                 const playlistDetails = document.createElement('div');
                 playlistDetails.className = "flex items-center gap-2.5 min-w-0";
@@ -2777,7 +2804,7 @@
                 playlistDetails.append(playIcon, playlistText);
                 const openPlaylist = document.createElement('span');
                 openPlaylist.className = "text-xs font-bold text-red-400 group-hover:translate-x-0.5 transition shrink-0";
-                openPlaylist.textContent = "Abrir ↗";
+                openPlaylist.append(document.createTextNode("Abrir "), createAppIcon('externalLink', 'w-3.5 h-3.5'));
                 playlistBanner.append(playlistDetails, openPlaylist);
                 container.appendChild(playlistBanner);
             }
@@ -2838,8 +2865,8 @@
                 if (hasYt) {
                     details.appendChild(document.createTextNode(" • "));
                     const videoLabel = document.createElement('span');
-                    videoLabel.className = "text-red-400 font-semibold";
-                    videoLabel.textContent = "🎬 Video";
+                    videoLabel.className = "inline-flex items-center gap-1 text-red-400 font-semibold";
+                    videoLabel.append(createAppIcon('video', 'w-3 h-3'), document.createTextNode('Video'));
                     details.appendChild(videoLabel);
                 }
                 songText.appendChild(details);
@@ -2943,7 +2970,7 @@
                 return;
             }
 
-            const ok = await appConfirm(`¿Notificar a la aplicación de todos los integrantes que la pauta "${active.name}" (${active.songs.length} canciones) ya está lista?`, "📢 Notificar Pauta");
+            const ok = await appConfirm(`¿Notificar a la aplicación de todos los integrantes que la pauta "${active.name}" (${active.songs.length} canciones) ya está lista?`, "Notificar Pauta");
             if (!ok) {
                 return;
             }
@@ -2984,7 +3011,7 @@
         }
 
         function triggerSystemNotification(notif) {
-            const title = "🎸 ¡Pauta de Ensayo Lista!";
+            const title = "¡Pauta de Ensayo Lista!";
             const body = `Se publicó "${notif.setlistName}" con ${notif.songCount} canciones.`;
 
             if ('Notification' in window && Notification.permission === 'granted') {
@@ -3174,7 +3201,7 @@
         async function duplicateForAnotherSinger() {
             if (!activeSong) return;
             const res = await appDoublePrompt(
-                '👥 Clonar para otro Vocalista',
+                'Clonar para otro Vocalista',
                 'Nombre del nuevo vocalista:',
                 'Nuevo Vocalista',
                 'Tono para este vocalista:',
@@ -3216,7 +3243,7 @@
         }
 
         async function deleteSong(id) {
-            const ok = await appConfirm("¿Estás seguro de eliminar esta canción de la librería?", "🗑️ Eliminar Canción");
+            const ok = await appConfirm("¿Estás seguro de eliminar esta canción de la librería?", "Eliminar Canción");
             if (ok) {
                 songs = songs.filter(s => s.id !== id);
                 saveData();
@@ -3320,7 +3347,7 @@
                         renderSetlistSelector();
                         renderSetlist();
                         syncUploadToCloud(true);
-                        await appAlert("¡Repertorio y pautas restaurados con éxito!", "📦 Restauración");
+                        await appAlert("¡Repertorio y pautas restaurados con éxito!", "Restauración");
                         toggleBackupMenu();
                     } else {
                         await appAlert("Formato de archivo no válido.", "Error");
@@ -3478,7 +3505,7 @@
 
             document.getElementById('view-title').innerText = activeSong.title;
             document.getElementById('view-artist').innerText = "Original: " + activeSong.artist;
-            document.getElementById('view-singer-badge').innerText = "🎤 " + (activeSong.singer || 'Sin cantante');
+            setSingerBadge(activeSong.singer);
             document.getElementById('view-rhythm-badge').innerText = activeSong.rhythm || '';
             
             const toneLabel = document.getElementById('current-tone-label');
@@ -3487,7 +3514,7 @@
             }
             const viewToneBadge = document.getElementById('view-tone-badge');
             if (viewToneBadge) {
-                viewToneBadge.innerText = "🎵 " + activeSong.tone;
+                viewToneBadge.innerText = activeSong.tone;
             }
             if (inCatalog) renderViewerSingerSelector(inCatalog, activeSingerVersionKey);
 
@@ -3505,11 +3532,10 @@
             const ytMiniTitle = document.getElementById('viewer-mini-title');
             const ytIframe = document.getElementById('viewer-youtube-iframe');
             const ytEmbed = document.getElementById('viewer-youtube-embed-container');
-            const toggleBtnText = document.getElementById('toggle-embed-text');
 
             if (ytIframe) ytIframe.src = "";
             if (ytEmbed) ytEmbed.classList.add('hidden');
-            if (toggleBtnText) toggleBtnText.innerText = "Reproducir";
+            setViewerEmbeddedVideoButton(false);
 
             const youtubeWatchUrl = getYouTubeWatchUrl(activeSong.youtubeUrl);
             if (youtubeWatchUrl) {
@@ -3519,7 +3545,7 @@
                 }
                 const vId = extractYouTubeId(youtubeWatchUrl);
                 if (ytMiniThumb) ytMiniThumb.src = getYouTubeThumbnailUrl(vId);
-                if (ytMiniTitle) ytMiniTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Ver en YouTube ▶';
+                if (ytMiniTitle) ytMiniTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Ver en YouTube';
                 if (ytMiniContainer) ytMiniContainer.classList.remove('hidden');
             } else {
                 if (ytLink) ytLink.removeAttribute('href');
@@ -3550,7 +3576,29 @@
             const toast = document.createElement('div');
             toast.id = 'app-notification';
             toast.className = "fixed bottom-20 left-1/2 -translate-x-1/2 bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs shadow-2xl z-50 flex items-center gap-2 animate-bounce";
-            toast.innerText = msg;
+            const message = String(msg);
+            const iconPrefixes = [
+                ['⚠️', 'bellRing'],
+                ['⚡', 'zap'],
+                ['🔄', 'refreshCw'],
+                ['🪄', 'wandSparkles'],
+                ['📦', 'archive'],
+                ['📂', 'archive'],
+                ['📢', 'bellRing'],
+                ['🔔', 'bellRing'],
+                ['📋', 'copy'],
+                ['💾', 'save'],
+                ['📱', 'download'],
+                ['🔍', 'search'],
+                ['✅', 'circleCheck']
+            ];
+            const matchedPrefix = iconPrefixes.find(([prefix]) => message.startsWith(prefix));
+            if (matchedPrefix) {
+                toast.append(createAppIcon(matchedPrefix[1], 'w-4 h-4 shrink-0'));
+                toast.appendChild(document.createTextNode(message.slice(matchedPrefix[0].length).trimStart()));
+            } else {
+                toast.textContent = message;
+            }
             document.body.appendChild(toast);
             setTimeout(() => toast.remove(), 2800);
         }
@@ -3971,7 +4019,7 @@
                 } catch (e) {}
             }
             if (!text || !extractYouTubeId(text)) {
-                const manual = await appPrompt("Pega aquí el enlace de YouTube o el ID del video:", "", "▶️ Video de YouTube");
+                const manual = await appPrompt("Pega aquí el enlace de YouTube o el ID del video:", "", "Video de YouTube");
                 if (manual) text = manual;
             }
             if (!text || !text.trim()) return;
@@ -4023,9 +4071,7 @@
 
             const searchStatus = document.createElement('div');
             searchStatus.className = "col-span-full text-center text-xs text-amber-400 py-3 flex items-center justify-center gap-2";
-            const searchSpinner = document.createElement('span');
-            searchSpinner.className = "animate-spin text-sm";
-            searchSpinner.textContent = "⏳";
+            const searchSpinner = createAppIcon('search', 'w-4 h-4 text-amber-400 animate-spin');
             const searchMessage = document.createElement('span');
             searchMessage.textContent = `Buscando videos de "${query}"...`;
             searchStatus.append(searchSpinner, searchMessage);
@@ -4091,6 +4137,13 @@
                     thumbnail.className = "w-full h-full object-cover group-hover:scale-105 transition";
                     thumbnail.loading = "lazy";
                     thumbnailContainer.appendChild(thumbnail);
+                    const playOverlay = document.createElement('span');
+                    playOverlay.className = "absolute inset-0 bg-black/30 group-hover:bg-black/10 flex items-center justify-center transition";
+                    const playBadge = document.createElement('span');
+                    playBadge.className = "w-5 h-5 bg-red-600 rounded-full flex items-center justify-center text-white";
+                    playBadge.appendChild(createAppIcon('play', 'w-3 h-3'));
+                    playOverlay.appendChild(playBadge);
+                    thumbnailContainer.appendChild(playOverlay);
 
                     const duration = String(v.duration || '').trim();
                     if (duration) {
@@ -4123,7 +4176,7 @@
             fallbackPanel.className = "col-span-full p-3 bg-slate-900/90 border border-amber-500/40 rounded-xl space-y-2 text-center";
             const fallbackMessage = document.createElement('p');
             fallbackMessage.className = "text-xs text-amber-300 font-semibold";
-            fallbackMessage.textContent = `🔍 ¿Deseas buscar "${query}" en YouTube?`;
+            fallbackMessage.textContent = `¿Deseas buscar "${query}" en YouTube?`;
 
             const actions = document.createElement('div');
             actions.className = "flex items-center justify-center gap-2 flex-wrap";
@@ -4132,12 +4185,13 @@
             searchLink.target = "_blank";
             searchLink.rel = "noopener noreferrer";
             searchLink.className = "inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition shadow-md active:scale-95";
-            searchLink.textContent = "▶ Abrir YouTube y copiar enlace";
+            searchLink.append(createAppIcon('video', 'w-4 h-4'), document.createTextNode("Abrir YouTube y copiar enlace"));
 
             const pasteButton = document.createElement('button');
             pasteButton.type = "button";
             pasteButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl transition shadow-md active:scale-95";
-            pasteButton.textContent = "📋 Pegar enlace copiado";
+            pasteButton.className += " inline-flex items-center gap-1.5";
+            pasteButton.append(createAppIcon('copy', 'w-4 h-4'), document.createTextNode("Pegar enlace copiado"));
             pasteButton.addEventListener('click', () => pasteYouTubeLink(context));
             actions.append(searchLink, pasteButton);
 
@@ -4147,7 +4201,7 @@
                 document.createTextNode("En YouTube pulsa "),
                 Object.assign(document.createElement('em'), { textContent: "Compartir → Copiar enlace" }),
                 document.createTextNode(" y luego pulsa el botón "),
-                Object.assign(document.createElement('strong'), { textContent: "📋 Pegar enlace copiado" }),
+                Object.assign(document.createElement('strong'), { textContent: "Pegar enlace copiado" }),
                 document.createTextNode(".")
             );
             fallbackPanel.append(fallbackMessage, actions, instructions);
@@ -4194,6 +4248,18 @@
             if (previewBox) previewBox.classList.add('hidden');
         }
 
+        function setViewerEmbeddedVideoButton(isPlaying) {
+            const button = document.getElementById('btn-toggle-embed');
+            const icon = document.getElementById('toggle-embed-icon');
+            const text = document.getElementById('toggle-embed-text');
+            if (icon) icon.style.setProperty('--icon', `url('./assets/icons/${isPlaying ? 'pause' : 'play'}.svg')`);
+            if (text) text.textContent = isPlaying ? 'Ocultar video' : 'Reproducir';
+            if (button) {
+                button.title = isPlaying ? 'Ocultar reproductor' : 'Reproducir video aquí';
+                button.setAttribute('aria-label', button.title);
+            }
+        }
+
         function toggleViewerEmbeddedVideo() {
             if (!activeSong || !activeSong.youtubeUrl) return;
             const vId = extractYouTubeId(activeSong.youtubeUrl);
@@ -4201,18 +4267,16 @@
 
             const ytEmbedContainer = document.getElementById('viewer-youtube-embed-container');
             const ytIframe = document.getElementById('viewer-youtube-iframe');
-            const toggleBtnText = document.getElementById('toggle-embed-text');
-
             if (!ytEmbedContainer || !ytIframe) return;
 
             if (ytEmbedContainer.classList.contains('hidden')) {
                 ytIframe.src = `https://www.youtube-nocookie.com/embed/${vId}?autoplay=1`;
                 ytEmbedContainer.classList.remove('hidden');
-                if (toggleBtnText) toggleBtnText.innerText = "Ocultar video";
+                setViewerEmbeddedVideoButton(true);
             } else {
                 ytIframe.src = "";
                 ytEmbedContainer.classList.add('hidden');
-                if (toggleBtnText) toggleBtnText.innerText = "Reproducir";
+                setViewerEmbeddedVideoButton(false);
             }
         }
     </script>
@@ -4245,13 +4309,13 @@
     <div class="bg-slate-900 border border-amber-500/40 rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
         <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
             <div>
-                <h3 id="live-pad-title" class="font-bold text-white text-base">🎹 Live Pad</h3>
+                <h3 id="live-pad-title" class="font-bold text-white text-base flex items-center gap-2"><span class="app-icon w-4 h-4 text-amber-400" style="--icon: url('./assets/icons/piano.svg')" aria-hidden="true"></span> Live Pad</h3>
                 <p class="text-[11px] text-slate-400 mt-0.5">Toca una nota para cambiar el tono · Abre la app online una vez para guardar los pads</p>
             </div>
             <div class="flex items-center gap-2">
-                <button id="btn-stop-live-pad" type="button" onclick="stopStandalonePad()" class="bg-red-600 hover:bg-red-500 text-white px-3 py-2 rounded-lg text-xs font-black tracking-wide transition active:scale-95">STOP</button>
-                <button type="button" onclick="openPadSettings()" aria-label="Abrir mixer de pads" title="Mixer de pads" class="bg-slate-800 hover:bg-amber-500 text-slate-200 hover:text-slate-950 w-9 h-9 rounded-lg text-base transition">🎛️</button>
-                <button type="button" onclick="closeStandalonePad()" aria-label="Cerrar Live Pad" title="Cerrar Live Pad" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white w-9 h-9 rounded-lg text-xl leading-none transition">×</button>
+                <button id="btn-stop-live-pad" type="button" onclick="stopStandalonePad()" class="bg-red-600 hover:bg-red-500 text-white px-3 py-2 rounded-lg text-xs font-black tracking-wide transition active:scale-95 inline-flex items-center gap-1.5"><span class="app-icon w-3.5 h-3.5" style="--icon: url('./assets/icons/square.svg')" aria-hidden="true"></span> STOP</button>
+                <button type="button" onclick="openPadSettings()" aria-label="Abrir mixer de pads" title="Mixer de pads" class="bg-slate-800 hover:bg-amber-500 text-slate-200 hover:text-slate-950 w-9 h-9 rounded-lg transition flex items-center justify-center"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/sliders-horizontal.svg')" aria-hidden="true"></span></button>
+                <button type="button" onclick="closeStandalonePad()" aria-label="Cerrar Live Pad" title="Cerrar Live Pad" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white w-9 h-9 rounded-lg transition flex items-center justify-center"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span></button>
             </div>
         </div>
         <div class="p-4">
@@ -4277,14 +4341,14 @@
 <div id="pad-settings-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col">
         <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
-            <h3 class="font-bold text-white text-sm flex items-center gap-1.5"><span>🎛️</span> LIVE MIX — Pad Ambiental</h3>
+            <h3 class="font-bold text-white text-sm flex items-center gap-1.5"><span class="app-icon w-4 h-4 text-amber-400" style="--icon: url('./assets/icons/sliders-horizontal.svg')" aria-hidden="true"></span> LIVE MIX — Pad Ambiental</h3>
             <div class="flex items-center gap-2">
                 <span class="text-xs text-slate-400">Master</span>
                 <label class="relative inline-flex h-5 w-9 items-center rounded-full bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500 cursor-pointer" id="padmix-global-toggle-container">
                     <input type="checkbox" id="padmix-global-toggle" class="peer sr-only" onchange="togglePadMixEnabled()">
                     <div class="relative h-4 w-4 rounded-full bg-slate-300 peer-checked:bg-emerald-500 peer-checked:translate-x-5 transition-all duration-200"></div>
                 </label>
-                <button type="button" onclick="closePadSettings()" aria-label="Cerrar mixer" title="Cerrar mixer" class="ml-1 bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white w-8 h-8 rounded-lg text-lg leading-none transition">×</button>
+                <button type="button" onclick="closePadSettings()" aria-label="Cerrar mixer" title="Cerrar mixer" class="ml-1 bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white w-8 h-8 rounded-lg transition flex items-center justify-center"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span></button>
             </div>
         </div>
 
