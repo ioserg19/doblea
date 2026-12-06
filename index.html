@@ -1550,7 +1550,7 @@
 
         function renderLibrary(list, singerToOpen = null) {
             const container = document.getElementById('songs-container');
-            container.innerHTML = "";
+            container.replaceChildren();
             if (list.length === 0) {
                 if (!hasLoadedInitialData) {
                     // Skeleton loader moderno y elegante (#14)
@@ -1579,26 +1579,50 @@
                 } else {
                     const searchVal = document.getElementById('search-input')?.value?.trim();
                     if (searchVal) {
-                        container.innerHTML = `
-                            <div class="text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-2">
-                                <span class="text-2xl block">🔍</span>
-                                <p class="text-xs text-slate-400">Sin resultados para "<strong class="text-white">${escapeHtml(searchVal)}</strong>"</p>
-                                <button onclick="document.getElementById('search-input').value=''; filterSongs();" class="text-xs text-amber-400 hover:underline font-semibold">Limpiar búsqueda</button>
-                            </div>
-                        `;
+                        const emptySearch = document.createElement('div');
+                        emptySearch.className = "text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-2";
+                        const searchIcon = document.createElement('span');
+                        searchIcon.className = "text-2xl block";
+                        searchIcon.textContent = "🔍";
+                        const searchMessage = document.createElement('p');
+                        searchMessage.className = "text-xs text-slate-400";
+                        searchMessage.appendChild(document.createTextNode("Sin resultados para \""));
+                        const queryText = document.createElement('strong');
+                        queryText.className = "text-white";
+                        queryText.textContent = searchVal;
+                        searchMessage.append(queryText, document.createTextNode("\""));
+                        const clearButton = document.createElement('button');
+                        clearButton.type = "button";
+                        clearButton.className = "text-xs text-amber-400 hover:underline font-semibold";
+                        clearButton.textContent = "Limpiar búsqueda";
+                        clearButton.addEventListener('click', () => {
+                            document.getElementById('search-input').value = '';
+                            filterSongs();
+                        });
+                        emptySearch.append(searchIcon, searchMessage, clearButton);
+                        container.appendChild(emptySearch);
                     } else {
-                        container.innerHTML = `
-                            <div class="text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-3">
-                                <span class="text-3xl block">🎸</span>
-                                <div class="space-y-1">
-                                    <h4 class="text-sm font-bold text-white">Repertorio vacío</h4>
-                                    <p class="text-xs text-slate-400">Aún no hay canciones cargadas en la aplicación.</p>
-                                </div>
-                                <button onclick="switchTab('add')" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-md">
-                                    <span>➕</span> Cargar Primera Canción
-                                </button>
-                            </div>
-                        `;
+                        const emptyLibrary = document.createElement('div');
+                        emptyLibrary.className = "text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-3";
+                        const emptyIcon = document.createElement('span');
+                        emptyIcon.className = "text-3xl block";
+                        emptyIcon.textContent = "🎸";
+                        const emptyDetails = document.createElement('div');
+                        emptyDetails.className = "space-y-1";
+                        const emptyTitle = document.createElement('h4');
+                        emptyTitle.className = "text-sm font-bold text-white";
+                        emptyTitle.textContent = "Repertorio vacío";
+                        const emptyDescription = document.createElement('p');
+                        emptyDescription.className = "text-xs text-slate-400";
+                        emptyDescription.textContent = "Aún no hay canciones cargadas en la aplicación.";
+                        emptyDetails.append(emptyTitle, emptyDescription);
+                        const addFirstSong = document.createElement('button');
+                        addFirstSong.type = "button";
+                        addFirstSong.className = "inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-md";
+                        addFirstSong.textContent = "➕ Cargar Primera Canción";
+                        addFirstSong.addEventListener('click', () => switchTab('add'));
+                        emptyLibrary.append(emptyIcon, emptyDetails, addFirstSong);
+                        container.appendChild(emptyLibrary);
                     }
                 }
                 return;
@@ -1606,38 +1630,82 @@
             list.forEach(song => {
                 const card = document.createElement('div');
                 card.className = "bg-slate-900 border border-slate-800 p-3.5 rounded-xl flex justify-between items-center cursor-pointer hover:border-amber-500/80 transition group shadow-sm";
+                const normalizedSingerQuery = singerToOpen ? String(singerToOpen).toLowerCase() : '';
                 const matchingSinger = singerToOpen && (song.singerVersions || []).find(version =>
-                    version.singer.toLowerCase() === singerToOpen.toLowerCase() ||
-                    version.singer.toLowerCase().includes(singerToOpen.toLowerCase())
+                    String(version.singer || '').toLowerCase() === normalizedSingerQuery ||
+                    String(version.singer || '').toLowerCase().includes(normalizedSingerQuery)
                 );
-                card.onclick = () => openSongViewer(song.id, 'library', -1, matchingSinger?.singer || null);
-                const singerToneVersions = (song.singerVersions && song.singerVersions.length)
+                card.addEventListener('click', () => openSongViewer(song.id, 'library', -1, matchingSinger?.singer || null));
+
+                const songDetails = document.createElement('div');
+                songDetails.className = "space-y-0.5 min-w-0 pr-2";
+                const title = document.createElement('h3');
+                title.className = "font-bold text-white text-sm group-hover:text-amber-400 transition truncate";
+                title.textContent = String(song.title || '');
+                songDetails.appendChild(title);
+
+                const artistLine = document.createElement('p');
+                artistLine.className = "text-xs text-slate-400 truncate";
+                artistLine.appendChild(document.createTextNode("Artista: "));
+                const artist = document.createElement('span');
+                artist.className = "text-slate-300";
+                artist.textContent = String(song.artist || '');
+                artistLine.appendChild(artist);
+                songDetails.appendChild(artistLine);
+
+                const singerToneContainer = document.createElement('div');
+                singerToneContainer.className = "flex flex-wrap gap-1 pt-1";
+                const singerToneVersions = (Array.isArray(song.singerVersions) && song.singerVersions.length)
                     ? song.singerVersions
                     : [{ singer: song.singer || 'Sin asignar', tone: song.tone || 'C' }];
-                const singerToneDetails = singerToneVersions.map(version => `
-                    <span class="inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-200 px-2 py-0.5 rounded-lg text-[10px] font-semibold">
-                        🎤 ${escapeHtml(version.singer || 'Sin asignar')}
-                        <span class="font-mono text-amber-400">${escapeHtml(version.tone || song.tone || 'C')}</span>
-                    </span>
-                `).join('');
-                card.innerHTML = `
-                    <div class="space-y-0.5 min-w-0 pr-2">
-                        <h3 class="font-bold text-white text-sm group-hover:text-amber-400 transition truncate">${song.title}</h3>
-                        <p class="text-xs text-slate-400 truncate">
-                            Artista: <span class="text-slate-300">${song.artist}</span>
-                        </p>
-                        <div class="flex flex-wrap gap-1 pt-1">${singerToneDetails}</div>
-                        ${song.rhythm ? `<span class="text-[10px] text-slate-500 font-mono">${song.rhythm} ${song.bpm ? '• ' + song.bpm + ' BPM' : ''}</span>` : ''}
-                    </div>
-                    <div class="text-right flex items-center gap-2 shrink-0">
-                        <button onclick="event.stopPropagation(); quickAddToSetlist(${song.id})" title="Añadir directo al Setlist" class="bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 text-xs p-2 rounded-lg transition">
-                            ➕
-                        </button>
-                        <button onclick="event.stopPropagation(); deleteSong(${song.id})" title="Eliminar canción" class="text-slate-500 hover:text-red-400 text-xs p-1.5 transition">
-                            🗑️
-                        </button>
-                    </div>
-                `;
+                singerToneVersions.forEach(version => {
+                    const singerTone = document.createElement('span');
+                    singerTone.className = "inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-200 px-2 py-0.5 rounded-lg text-[10px] font-semibold";
+                    singerTone.appendChild(document.createTextNode(`🎤 ${String(version.singer || 'Sin asignar')}`));
+
+                    const tone = document.createElement('span');
+                    tone.className = "font-mono text-amber-400";
+                    tone.textContent = String(version.tone || song.tone || 'C');
+                    singerTone.appendChild(tone);
+                    singerToneContainer.appendChild(singerTone);
+                });
+                songDetails.appendChild(singerToneContainer);
+
+                const rhythm = String(song.rhythm || '').trim();
+                if (rhythm) {
+                    const rhythmDetails = document.createElement('span');
+                    rhythmDetails.className = "text-[10px] text-slate-500 font-mono";
+                    const bpm = String(song.bpm || '').trim();
+                    rhythmDetails.textContent = `${rhythm}${bpm ? ` • ${bpm} BPM` : ''}`;
+                    songDetails.appendChild(rhythmDetails);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = "text-right flex items-center gap-2 shrink-0";
+
+                const addButton = document.createElement('button');
+                addButton.type = "button";
+                addButton.title = "Añadir directo al Setlist";
+                addButton.className = "bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 text-xs p-2 rounded-lg transition";
+                addButton.textContent = "➕";
+                addButton.addEventListener('click', event => {
+                    event.stopPropagation();
+                    quickAddToSetlist(song.id);
+                });
+                actions.appendChild(addButton);
+
+                const deleteButton = document.createElement('button');
+                deleteButton.type = "button";
+                deleteButton.title = "Eliminar canción";
+                deleteButton.className = "text-slate-500 hover:text-red-400 text-xs p-1.5 transition";
+                deleteButton.textContent = "🗑️";
+                deleteButton.addEventListener('click', event => {
+                    event.stopPropagation();
+                    deleteSong(song.id);
+                });
+                actions.appendChild(deleteButton);
+
+                card.append(songDetails, actions);
                 container.appendChild(card);
             });
         }
@@ -1915,17 +1983,19 @@
             if (ytEmbedContainer) ytEmbedContainer.classList.add('hidden');
             if (toggleBtnText) toggleBtnText.innerText = "Reproducir";
 
-            if (activeSong.youtubeUrl && activeSong.youtubeUrl.trim()) {
-                ytLink.href = activeSong.youtubeUrl;
-                const vId = extractYouTubeId(activeSong.youtubeUrl);
-                if (vId) {
-                    ytMiniThumb.src = `https://img.youtube.com/vi/${vId}/mqdefault.jpg`;
-                }
+            const youtubeWatchUrl = getYouTubeWatchUrl(activeSong.youtubeUrl);
+            if (youtubeWatchUrl) {
+                ytLink.href = youtubeWatchUrl;
+                ytLink.rel = "noopener noreferrer";
+                const vId = extractYouTubeId(youtubeWatchUrl);
+                ytMiniThumb.src = getYouTubeThumbnailUrl(vId);
                 if (ytMiniTitle) {
                     ytMiniTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Ver en YouTube ▶';
                 }
                 ytMiniContainer.classList.remove('hidden');
             } else {
+                ytLink.removeAttribute('href');
+                ytMiniThumb.removeAttribute('src');
                 ytMiniContainer.classList.add('hidden');
             }
         }
@@ -2129,10 +2199,13 @@
 
         function renderChordChart() {
             const container = document.getElementById('chord-chart-container');
-            container.innerHTML = "";
+            container.replaceChildren();
 
             if (!activeSong || !activeSong.lyrics) {
-                container.innerHTML = `<p class="text-slate-500 text-center py-6">Sin letra cargada. Pulsa "✏️ Letra" para agregarla.</p>`;
+                const emptyMessage = document.createElement('p');
+                emptyMessage.className = "text-slate-500 text-center py-6";
+                emptyMessage.textContent = 'Sin letra cargada. Pulsa "✏️ Letra" para agregarla.';
+                container.appendChild(emptyMessage);
                 return;
             }
 
@@ -2162,7 +2235,10 @@
 
                 let parts = line.split(/\[(.*?)\]/);
                 if (parts.length === 1) {
-                    lineDiv.innerHTML = `<span class="lyric-text">${escapeHtml(line)}</span>`;
+                    const lyricSpan = document.createElement('span');
+                    lyricSpan.className = "lyric-text";
+                    lyricSpan.textContent = line;
+                    lineDiv.appendChild(lyricSpan);
                     container.appendChild(lineDiv);
                     return;
                 }
@@ -2197,19 +2273,18 @@
                 if (currentChord) {
                     const chunk = document.createElement('div');
                     chunk.className = "chord-block";
-                    chunk.innerHTML = `<span class="chord-text">${escapeHtml(currentChord)}</span><span class="lyric-text">\u00A0</span>`;
+                    const chordSpan = document.createElement('span');
+                    chordSpan.className = "chord-text";
+                    chordSpan.textContent = currentChord;
+                    const lyricSpan = document.createElement('span');
+                    lyricSpan.className = "lyric-text";
+                    lyricSpan.textContent = '\u00A0';
+                    chunk.append(chordSpan, lyricSpan);
                     lineDiv.appendChild(chunk);
                 }
 
                 container.appendChild(lineDiv);
             });
-        }
-
-        function escapeHtml(text) {
-            return text
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;");
         }
 
         function toggleAutoScroll() {
@@ -2518,7 +2593,7 @@
 
         function renderSetlist() {
             const container = document.getElementById('setlist-container');
-            container.innerHTML = "";
+            container.replaceChildren();
             if (window._setlistSortable) { try { window._setlistSortable.destroy(); } catch(e){} window._setlistSortable = null; }
             const activeSetlist = getActiveSetlist();
 
@@ -2527,18 +2602,30 @@
                 const topSinger = getTopSingerForSetlist(activeSetlist);
                 const archiveNotice = document.createElement('div');
                 archiveNotice.className = "bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl flex items-center justify-between text-xs text-amber-300";
-                archiveNotice.innerHTML = `
-                    <div class="flex items-center gap-2 min-w-0 pr-2">
-                        <span class="text-base shrink-0">📦</span>
-                        <div class="truncate">
-                            <span class="font-bold block truncate">Historial: ${escapeHtml(activeSetlist.name)}</span>
-                            ${topSinger ? `<span class="text-[10px] text-amber-400 font-semibold block">🎤 Cantante principal: ${escapeHtml(topSinger)}</span>` : ''}
-                        </div>
-                    </div>
-                    <button onclick="toggleArchiveCurrentSetlist()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-xs transition shrink-0 active:scale-95 shadow-sm">
-                        📂 Reactivar
-                    </button>
-                `;
+                const archiveSummary = document.createElement('div');
+                archiveSummary.className = "flex items-center gap-2 min-w-0 pr-2";
+                const archiveIcon = document.createElement('span');
+                archiveIcon.className = "text-base shrink-0";
+                archiveIcon.textContent = "📦";
+                const archiveDetails = document.createElement('div');
+                archiveDetails.className = "truncate";
+                const archiveTitle = document.createElement('span');
+                archiveTitle.className = "font-bold block truncate";
+                archiveTitle.textContent = `Historial: ${activeSetlist.name}`;
+                archiveDetails.appendChild(archiveTitle);
+                if (topSinger) {
+                    const singerLabel = document.createElement('span');
+                    singerLabel.className = "text-[10px] text-amber-400 font-semibold block";
+                    singerLabel.textContent = `🎤 Cantante principal: ${topSinger}`;
+                    archiveDetails.appendChild(singerLabel);
+                }
+                archiveSummary.append(archiveIcon, archiveDetails);
+                const restoreButton = document.createElement('button');
+                restoreButton.type = "button";
+                restoreButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-xs transition shrink-0 active:scale-95 shadow-sm";
+                restoreButton.textContent = "📂 Reactivar";
+                restoreButton.addEventListener('click', toggleArchiveCurrentSetlist);
+                archiveNotice.append(archiveSummary, restoreButton);
                 container.appendChild(archiveNotice);
             }
 
@@ -2571,16 +2658,24 @@
                 } else {
                     const emptyCard = document.createElement('div');
                     emptyCard.className = "text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-3";
-                    emptyCard.innerHTML = `
-                        <span class="text-3xl block">📋</span>
-                        <div class="space-y-1">
-                            <h4 class="text-sm font-bold text-white">"${escapeHtml(activeSetlist.name)}" está vacía</h4>
-                            <p class="text-xs text-slate-400">Añade canciones desde el repertorio para armar tu ensayo.</p>
-                        </div>
-                        <button onclick="switchTab('library')" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-md">
-                            <span>🎵</span> Ver Canciones para Agregar
-                        </button>
-                    `;
+                    const emptyIcon = document.createElement('span');
+                    emptyIcon.className = "text-3xl block";
+                    emptyIcon.textContent = "📋";
+                    const emptyDetails = document.createElement('div');
+                    emptyDetails.className = "space-y-1";
+                    const emptyTitle = document.createElement('h4');
+                    emptyTitle.className = "text-sm font-bold text-white";
+                    emptyTitle.textContent = `"${activeSetlist.name}" está vacía`;
+                    const emptyDescription = document.createElement('p');
+                    emptyDescription.className = "text-xs text-slate-400";
+                    emptyDescription.textContent = "Añade canciones desde el repertorio para armar tu ensayo.";
+                    emptyDetails.append(emptyTitle, emptyDescription);
+                    const browseSongs = document.createElement('button');
+                    browseSongs.type = "button";
+                    browseSongs.className = "inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-md";
+                    browseSongs.textContent = "🎵 Ver Canciones para Agregar";
+                    browseSongs.addEventListener('click', () => switchTab('library'));
+                    emptyCard.append(emptyIcon, emptyDetails, browseSongs);
                     container.appendChild(emptyCard);
                 }
                 return;
@@ -2591,17 +2686,27 @@
                 const playlistBanner = document.createElement('a');
                 playlistBanner.href = playlistInfo.url;
                 playlistBanner.target = "_blank";
+                playlistBanner.rel = "noopener noreferrer";
                 playlistBanner.className = "flex items-center justify-between bg-red-950/40 hover:bg-red-900/50 border border-red-500/40 p-2.5 rounded-xl transition group shadow-md";
-                playlistBanner.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-7 h-7 rounded-lg bg-red-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm shadow-red-600/50">▶</span>
-                        <div class="min-w-0">
-                            <h5 class="text-xs font-bold text-white group-hover:text-amber-300 transition truncate">Playlist en YouTube (${playlistInfo.count} temas)</h5>
-                            <span class="text-[10px] text-slate-400 truncate block">Reproducir lista completa para ensayar</span>
-                        </div>
-                    </div>
-                    <span class="text-xs font-bold text-red-400 group-hover:translate-x-0.5 transition shrink-0">Abrir ↗</span>
-                `;
+                const playlistDetails = document.createElement('div');
+                playlistDetails.className = "flex items-center gap-2.5 min-w-0";
+                const playIcon = document.createElement('span');
+                playIcon.className = "w-7 h-7 rounded-lg bg-red-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm shadow-red-600/50";
+                playIcon.textContent = "▶";
+                const playlistText = document.createElement('div');
+                playlistText.className = "min-w-0";
+                const playlistTitle = document.createElement('h5');
+                playlistTitle.className = "text-xs font-bold text-white group-hover:text-amber-300 transition truncate";
+                playlistTitle.textContent = `Playlist en YouTube (${playlistInfo.count} temas)`;
+                const playlistDescription = document.createElement('span');
+                playlistDescription.className = "text-[10px] text-slate-400 truncate block";
+                playlistDescription.textContent = "Reproducir lista completa para ensayar";
+                playlistText.append(playlistTitle, playlistDescription);
+                playlistDetails.append(playIcon, playlistText);
+                const openPlaylist = document.createElement('span');
+                openPlaylist.className = "text-xs font-bold text-red-400 group-hover:translate-x-0.5 transition shrink-0";
+                openPlaylist.textContent = "Abrir ↗";
+                playlistBanner.append(playlistDetails, openPlaylist);
                 container.appendChild(playlistBanner);
             }
 
@@ -2617,26 +2722,94 @@
 
                 const card = document.createElement('div');
                 card.className = "bg-slate-900 border border-slate-800 p-3 rounded-xl flex justify-between items-center hover:border-slate-700 transition";
-                card.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0 pr-2">
-                        <span class="drag-handle cursor-grab active:cursor-grabbing text-slate-600 hover:text-amber-500 text-lg select-none shrink-0 leading-none" title="Arrastrar para reordenar">⠿</span>
-                        <span class="w-6 text-center text-xs font-black text-amber-500 font-mono shrink-0">#${index + 1}</span>
-                        <div class="min-w-0 truncate">
-                            <h4 class="font-bold text-white text-sm hover:text-amber-400 cursor-pointer truncate" onclick="openSongViewer(getActiveSetlist().songs[${index}], 'setlist', ${index})">${song.title}</h4>
-                            <p class="text-xs text-slate-400 truncate">
-                                Cantante: <span class="text-amber-400 font-semibold">${song.singer || 'Banda'}</span> • Tono: <strong class="text-amber-300 font-mono">${song.currentToneInSession || song.tone}</strong>${hasYt ? ' • <span class="text-red-400 font-semibold">🎬 Video</span>' : ''}
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="moveSetlistItem(${index}, -1)" ${index === 0 ? 'disabled' : ''} title="Subir orden" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 px-2 py-1.5 rounded text-xs">▲</button>
-                        <button onclick="moveSetlistItem(${index}, 1)" ${index === activeSetlist.songs.length - 1 ? 'disabled' : ''} title="Bajar orden" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 px-2 py-1.5 rounded text-xs">▼</button>
-                        <button onclick="openSongViewer(getActiveSetlist().songs[${index}], 'setlist', ${index})" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 text-xs rounded-lg transition ml-1">
-                            Tocar
-                        </button>
-                        <button onclick="removeFromSetlist(${index})" title="Quitar de la lista" class="text-slate-500 hover:text-red-400 text-xs p-1.5">✕</button>
-                    </div>
-                `;
+
+                const songSummary = document.createElement('div');
+                songSummary.className = "flex items-center gap-2.5 min-w-0 pr-2";
+                const dragHandle = document.createElement('span');
+                dragHandle.className = "drag-handle cursor-grab active:cursor-grabbing text-slate-600 hover:text-amber-500 text-lg select-none shrink-0 leading-none";
+                dragHandle.title = "Arrastrar para reordenar";
+                dragHandle.textContent = "⠿";
+                songSummary.appendChild(dragHandle);
+
+                const position = document.createElement('span');
+                position.className = "w-6 text-center text-xs font-black text-amber-500 font-mono shrink-0";
+                position.textContent = `#${index + 1}`;
+                songSummary.appendChild(position);
+
+                const songText = document.createElement('div');
+                songText.className = "min-w-0 truncate";
+                const title = document.createElement('h4');
+                title.className = "font-bold text-white text-sm hover:text-amber-400 cursor-pointer truncate";
+                title.textContent = String(song.title || '');
+                title.addEventListener('click', () => {
+                    const currentSong = getActiveSetlist().songs[index];
+                    if (currentSong) openSongViewer(currentSong, 'setlist', index);
+                });
+                songText.appendChild(title);
+
+                const details = document.createElement('p');
+                details.className = "text-xs text-slate-400 truncate";
+                details.appendChild(document.createTextNode("Cantante: "));
+                const singer = document.createElement('span');
+                singer.className = "text-amber-400 font-semibold";
+                singer.textContent = String(song.singer || 'Banda');
+                details.appendChild(singer);
+                details.appendChild(document.createTextNode(" • Tono: "));
+                const tone = document.createElement('strong');
+                tone.className = "text-amber-300 font-mono";
+                tone.textContent = String(song.currentToneInSession || song.tone || '');
+                details.appendChild(tone);
+                if (hasYt) {
+                    details.appendChild(document.createTextNode(" • "));
+                    const videoLabel = document.createElement('span');
+                    videoLabel.className = "text-red-400 font-semibold";
+                    videoLabel.textContent = "🎬 Video";
+                    details.appendChild(videoLabel);
+                }
+                songText.appendChild(details);
+                songSummary.appendChild(songText);
+                card.appendChild(songSummary);
+
+                const controls = document.createElement('div');
+                controls.className = "flex items-center gap-1.5 shrink-0";
+
+                const moveUpButton = document.createElement('button');
+                moveUpButton.type = "button";
+                moveUpButton.disabled = index === 0;
+                moveUpButton.title = "Subir orden";
+                moveUpButton.className = "bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 px-2 py-1.5 rounded text-xs";
+                moveUpButton.textContent = "▲";
+                moveUpButton.addEventListener('click', () => moveSetlistItem(index, -1));
+                controls.appendChild(moveUpButton);
+
+                const moveDownButton = document.createElement('button');
+                moveDownButton.type = "button";
+                moveDownButton.disabled = index === activeSetlist.songs.length - 1;
+                moveDownButton.title = "Bajar orden";
+                moveDownButton.className = "bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 px-2 py-1.5 rounded text-xs";
+                moveDownButton.textContent = "▼";
+                moveDownButton.addEventListener('click', () => moveSetlistItem(index, 1));
+                controls.appendChild(moveDownButton);
+
+                const playButton = document.createElement('button');
+                playButton.type = "button";
+                playButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 text-xs rounded-lg transition ml-1";
+                playButton.textContent = "Tocar";
+                playButton.addEventListener('click', () => {
+                    const currentSong = getActiveSetlist().songs[index];
+                    if (currentSong) openSongViewer(currentSong, 'setlist', index);
+                });
+                controls.appendChild(playButton);
+
+                const removeButton = document.createElement('button');
+                removeButton.type = "button";
+                removeButton.title = "Quitar de la lista";
+                removeButton.className = "text-slate-500 hover:text-red-400 text-xs p-1.5";
+                removeButton.textContent = "✕";
+                removeButton.addEventListener('click', () => removeFromSetlist(index));
+                controls.appendChild(removeButton);
+
+                card.appendChild(controls);
                 songsList.appendChild(card);
             });
 
@@ -3106,12 +3279,13 @@
             const editResults = document.getElementById('edit-youtube-results-grid');
             if (editResults) editResults.classList.add('hidden');
 
-            if (activeSong.youtubeUrl && activeSong.youtubeUrl.trim()) {
-                if (editYtUrl) editYtUrl.value = activeSong.youtubeUrl;
+            const youtubeWatchUrl = getYouTubeWatchUrl(activeSong.youtubeUrl);
+            if (youtubeWatchUrl) {
+                if (editYtUrl) editYtUrl.value = youtubeWatchUrl;
                 if (editYtTitle) editYtTitle.value = activeSong.youtubeTitle || '';
-                if (editYtQuery) editYtQuery.value = activeSong.youtubeUrl;
-                const vId = extractYouTubeId(activeSong.youtubeUrl);
-                if (editThumb) editThumb.src = vId ? `https://img.youtube.com/vi/${vId}/mqdefault.jpg` : '';
+                if (editYtQuery) editYtQuery.value = youtubeWatchUrl;
+                const vId = extractYouTubeId(youtubeWatchUrl);
+                if (editThumb) editThumb.src = getYouTubeThumbnailUrl(vId);
                 if (editVidTitle) editVidTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Video de referencia';
                 if (editVidChannel) editVidChannel.innerText = 'YouTube';
                 if (editPreviewBox) editPreviewBox.classList.remove('hidden');
@@ -3256,13 +3430,19 @@
             if (ytEmbed) ytEmbed.classList.add('hidden');
             if (toggleBtnText) toggleBtnText.innerText = "Reproducir";
 
-            if (activeSong.youtubeUrl && activeSong.youtubeUrl.trim()) {
-                if (ytLink) ytLink.href = activeSong.youtubeUrl;
-                const vId = extractYouTubeId(activeSong.youtubeUrl);
-                if (ytMiniThumb && vId) ytMiniThumb.src = `https://img.youtube.com/vi/${vId}/mqdefault.jpg`;
+            const youtubeWatchUrl = getYouTubeWatchUrl(activeSong.youtubeUrl);
+            if (youtubeWatchUrl) {
+                if (ytLink) {
+                    ytLink.href = youtubeWatchUrl;
+                    ytLink.rel = "noopener noreferrer";
+                }
+                const vId = extractYouTubeId(youtubeWatchUrl);
+                if (ytMiniThumb) ytMiniThumb.src = getYouTubeThumbnailUrl(vId);
                 if (ytMiniTitle) ytMiniTitle.innerText = activeSong.youtubeTitle || activeSong.title || 'Ver en YouTube ▶';
                 if (ytMiniContainer) ytMiniContainer.classList.remove('hidden');
             } else {
+                if (ytLink) ytLink.removeAttribute('href');
+                if (ytMiniThumb) ytMiniThumb.removeAttribute('src');
                 if (ytMiniContainer) ytMiniContainer.classList.add('hidden');
             }
 
@@ -3632,6 +3812,30 @@
             return match ? match[1] : null;
         }
 
+        function isValidYouTubeVideoId(videoId) {
+            return typeof videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(videoId);
+        }
+
+        function getYouTubeWatchUrl(value) {
+            const videoId = extractYouTubeId(value);
+            return videoId ? `https://www.youtube.com/watch?v=${videoId}` : '';
+        }
+
+        function getYouTubeThumbnailUrl(videoId, thumbnailUrl = '') {
+            if (!isValidYouTubeVideoId(videoId)) return '';
+            const fallbackUrl = `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+            if (!thumbnailUrl) return fallbackUrl;
+
+            try {
+                const url = new URL(thumbnailUrl);
+                if (url.protocol === 'https:' && ['img.youtube.com', 'i.ytimg.com'].includes(url.hostname)) {
+                    return url.href;
+                }
+            } catch (e) {}
+
+            return fallbackUrl;
+        }
+
         async function fetchYouTubeInfo(videoId) {
             const defaultData = {
                 title: "Video de Referencia",
@@ -3723,6 +3927,10 @@
                 showNotification("Escribe el nombre de la canción o pega un enlace de YouTube.");
                 return;
             }
+            if (!resultsContainer) {
+                console.error(`No se encontró el contenedor de resultados de YouTube para "${context}".`);
+                return;
+            }
 
             const directId = extractYouTubeId(query);
             if (directId) {
@@ -3732,11 +3940,15 @@
                 return;
             }
 
-            resultsContainer.innerHTML = `
-                <div class="col-span-full text-center text-xs text-amber-400 py-3 flex items-center justify-center gap-2">
-                    <span class="animate-spin text-sm">⏳</span> Buscando videos de "${query}"...
-                </div>
-            `;
+            const searchStatus = document.createElement('div');
+            searchStatus.className = "col-span-full text-center text-xs text-amber-400 py-3 flex items-center justify-center gap-2";
+            const searchSpinner = document.createElement('span');
+            searchSpinner.className = "animate-spin text-sm";
+            searchSpinner.textContent = "⏳";
+            const searchMessage = document.createElement('span');
+            searchMessage.textContent = `Buscando videos de "${query}"...`;
+            searchStatus.append(searchSpinner, searchMessage);
+            resultsContainer.replaceChildren(searchStatus);
             resultsContainer.classList.remove('hidden');
 
             let videos = [];
@@ -3746,7 +3958,9 @@
                 if (resp.ok) {
                     const data = await resp.json();
                     if (data && Array.isArray(data.items) && data.items.length > 0) {
-                        videos = data.items;
+                        videos = data.items.filter(video =>
+                            video && isValidYouTubeVideoId(video.id)
+                        );
                     }
                 }
             } catch (e) {}
@@ -3764,7 +3978,7 @@
                                 const items = section.itemSectionRenderer?.contents || [];
                                 for (const item of items) {
                                     const vr = item.videoRenderer;
-                                    if (vr && vr.videoId) {
+                                    if (vr && isValidYouTubeVideoId(vr.videoId)) {
                                         videos.push({
                                             id: vr.videoId,
                                             title: vr.title?.runs?.[0]?.text || 'Video de YouTube',
@@ -3782,45 +3996,89 @@
                 } catch (e) {}
             }
 
-            resultsContainer.innerHTML = "";
+            resultsContainer.replaceChildren();
 
             if (videos.length > 0) {
                 videos.forEach(v => {
                     const card = document.createElement('div');
                     card.className = "flex items-center gap-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/60 p-2 rounded-xl cursor-pointer transition group";
-                    card.onclick = () => selectYouTubeVideo(context, v.id, v.thumbnail, v.title, v.channel);
-                    card.innerHTML = `
-                        <div class="relative w-16 h-10 shrink-0 rounded-lg overflow-hidden border border-slate-700">
-                            <img src="${v.thumbnail}" alt="Thumb" class="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy">
-                            ${v.duration ? `<span class="absolute bottom-0.5 right-0.5 bg-black/80 text-[9px] font-mono font-bold text-white px-1 rounded">${v.duration}</span>` : ''}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <h5 class="text-xs font-semibold text-white group-hover:text-amber-400 truncate">${v.title}</h5>
-                            <p class="text-[10px] text-slate-400 truncate">${v.channel || 'YouTube'}</p>
-                        </div>
-                    `;
+                    const thumbnailContainer = document.createElement('div');
+                    thumbnailContainer.className = "relative w-16 h-10 shrink-0 rounded-lg overflow-hidden border border-slate-700";
+                    const thumbnail = document.createElement('img');
+                    thumbnail.src = getYouTubeThumbnailUrl(v.id, v.thumbnail);
+                    thumbnail.alt = "Miniatura de YouTube";
+                    thumbnail.className = "w-full h-full object-cover group-hover:scale-105 transition";
+                    thumbnail.loading = "lazy";
+                    thumbnailContainer.appendChild(thumbnail);
+
+                    const duration = String(v.duration || '').trim();
+                    if (duration) {
+                        const durationBadge = document.createElement('span');
+                        durationBadge.className = "absolute bottom-0.5 right-0.5 bg-black/80 text-[9px] font-mono font-bold text-white px-1 rounded";
+                        durationBadge.textContent = duration;
+                        thumbnailContainer.appendChild(durationBadge);
+                    }
+
+                    const videoDetails = document.createElement('div');
+                    videoDetails.className = "min-w-0 flex-1";
+                    const title = document.createElement('h5');
+                    title.className = "text-xs font-semibold text-white group-hover:text-amber-400 truncate";
+                    title.textContent = String(v.title || 'Video de YouTube');
+                    const channel = document.createElement('p');
+                    channel.className = "text-[10px] text-slate-400 truncate";
+                    channel.textContent = String(v.channel || 'YouTube');
+                    videoDetails.append(title, channel);
+
+                    card.addEventListener('click', () =>
+                        selectYouTubeVideo(context, v.id, thumbnail.src, v.title, v.channel)
+                    );
+                    card.append(thumbnailContainer, videoDetails);
                     resultsContainer.appendChild(card);
                 });
                 return;
             }
 
-            resultsContainer.innerHTML = `
-                <div class="col-span-full p-3 bg-slate-900/90 border border-amber-500/40 rounded-xl space-y-2 text-center">
-                    <p class="text-xs text-amber-300 font-semibold">🔍 ¿Deseas buscar "${query}" en YouTube?</p>
-                    <div class="flex items-center justify-center gap-2 flex-wrap">
-                        <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(query)}" target="_blank" class="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition shadow-md active:scale-95">
-                            <span>▶</span> Abrir YouTube y copiar enlace
-                        </a>
-                        <button type="button" onclick="pasteYouTubeLink('${context}')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl transition shadow-md active:scale-95">
-                            📋 Pegar enlace copiado
-                        </button>
-                    </div>
-                    <p class="text-[11px] text-slate-400">En YouTube pulsa <em>Compartir → Copiar enlace</em> y luego pulsa el botón <strong>📋 Pegar enlace copiado</strong>.</p>
-                </div>
-            `;
+            const fallbackPanel = document.createElement('div');
+            fallbackPanel.className = "col-span-full p-3 bg-slate-900/90 border border-amber-500/40 rounded-xl space-y-2 text-center";
+            const fallbackMessage = document.createElement('p');
+            fallbackMessage.className = "text-xs text-amber-300 font-semibold";
+            fallbackMessage.textContent = `🔍 ¿Deseas buscar "${query}" en YouTube?`;
+
+            const actions = document.createElement('div');
+            actions.className = "flex items-center justify-center gap-2 flex-wrap";
+            const searchLink = document.createElement('a');
+            searchLink.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+            searchLink.target = "_blank";
+            searchLink.rel = "noopener noreferrer";
+            searchLink.className = "inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition shadow-md active:scale-95";
+            searchLink.textContent = "▶ Abrir YouTube y copiar enlace";
+
+            const pasteButton = document.createElement('button');
+            pasteButton.type = "button";
+            pasteButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl transition shadow-md active:scale-95";
+            pasteButton.textContent = "📋 Pegar enlace copiado";
+            pasteButton.addEventListener('click', () => pasteYouTubeLink(context));
+            actions.append(searchLink, pasteButton);
+
+            const instructions = document.createElement('p');
+            instructions.className = "text-[11px] text-slate-400";
+            instructions.append(
+                document.createTextNode("En YouTube pulsa "),
+                Object.assign(document.createElement('em'), { textContent: "Compartir → Copiar enlace" }),
+                document.createTextNode(" y luego pulsa el botón "),
+                Object.assign(document.createElement('strong'), { textContent: "📋 Pegar enlace copiado" }),
+                document.createTextNode(".")
+            );
+            fallbackPanel.append(fallbackMessage, actions, instructions);
+            resultsContainer.appendChild(fallbackPanel);
         }
 
         function selectYouTubeVideo(context, videoId, thumbUrl, title, channel = '') {
+            if (!isValidYouTubeVideoId(videoId)) {
+                showNotification("⚠️ El identificador del video de YouTube no es válido.");
+                return;
+            }
+
             const hiddenUrlInput = document.getElementById(`${context}-youtube-url`);
             const hiddenTitleInput = document.getElementById(`${context}-youtube-title`);
             const previewBox = document.getElementById(`${context}-youtube-selected-preview`);
@@ -3833,7 +4091,7 @@
             if (hiddenUrlInput) hiddenUrlInput.value = fullUrl;
             if (hiddenTitleInput) hiddenTitleInput.value = title || 'Video de Referencia';
 
-            if (thumbImg) thumbImg.src = thumbUrl || `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+            if (thumbImg) thumbImg.src = getYouTubeThumbnailUrl(videoId, thumbUrl);
             if (titleSpan) titleSpan.innerText = title || 'Video seleccionado';
             if (channelSpan) channelSpan.innerText = channel || 'YouTube';
 
