@@ -61,6 +61,39 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .hidden { display: none !important; }
+        .setlist-sortable-chosen {
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4);
+            transform: scale(1.01);
+        }
+        .app-icon {
+            display: inline-block;
+            flex: 0 0 auto;
+            background-color: currentColor;
+            -webkit-mask: var(--icon) center / contain no-repeat;
+            mask: var(--icon) center / contain no-repeat;
+        }
+        .app-bottom-nav .nav-tab {
+            position: relative;
+            min-width: 5rem;
+            padding: 0.4rem 0.65rem;
+            border: 1px solid transparent;
+            border-radius: 0.9rem;
+        }
+        .app-bottom-nav .nav-tab.text-amber-400 {
+            background: rgba(212, 175, 55, 0.1);
+            border-color: rgba(212, 175, 55, 0.2);
+        }
+        .app-bottom-nav .nav-tab.text-amber-400::after {
+            position: absolute;
+            right: 31%;
+            bottom: -0.55rem;
+            left: 31%;
+            height: 3px;
+            border-radius: 999px;
+            background: #D4AF37;
+            content: "";
+            box-shadow: 0 0 12px rgba(212, 175, 55, 0.45);
+        }
         #live-pad-modal:not(.hidden) {
             position: fixed;
             inset: 0;
@@ -168,8 +201,9 @@
             <span class="tracking-tight">Doble A</span>
         </h1>
         <div class="flex items-center gap-2">
-            <button id="btn-open-live-pad" type="button" onclick="openStandalonePad()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-md active:scale-95">
-                🎹 Pad
+            <button id="btn-open-live-pad" type="button" onclick="openStandalonePad()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-md active:scale-95 inline-flex items-center gap-1.5">
+                <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/piano.svg')" aria-hidden="true"></span>
+                <span>Pad</span>
             </button>
             <button id="btn-install" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition shadow-md shadow-emerald-500/20 active:scale-95">
                 📱 Instalar
@@ -207,8 +241,13 @@
 
         <section id="view-library" class="space-y-4">
             <div class="flex gap-2">
-                <input type="text" id="search-input" oninput="filterSongs()" placeholder="🔍 Buscar canción, artista o cantante..." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
-                <button onclick="toggleBackupMenu()" title="Copias de seguridad" class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-300 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 transition">💾</button>
+                <div class="relative min-w-0 flex-1">
+                    <span class="app-icon absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" style="--icon: url('./assets/icons/search.svg')" aria-hidden="true"></span>
+                    <input type="text" id="search-input" oninput="filterSongs()" placeholder="Buscar canción, artista o cantante..." class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
+                </div>
+                <button type="button" onclick="toggleBackupMenu()" title="Copias de seguridad" aria-label="Copias de seguridad" class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-300 px-3 py-2 rounded-xl flex items-center justify-center transition">
+                    <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/archive.svg')" aria-hidden="true"></span>
+                </button>
             </div>
 
             <div id="backup-menu" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-2">
@@ -375,11 +414,11 @@
                         <select id="setlist-select" onchange="switchActiveSetlist(this.value)" class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs md:text-sm font-semibold text-amber-300 focus:outline-none focus:border-amber-500 truncate"></select>
                     </div>
                     <div class="flex items-end gap-1 pt-4">
-                        <button onclick="createNewSetlist()" title="Crear nueva pauta" class="bg-slate-800 hover:bg-slate-700 text-amber-400 p-2 rounded-xl text-xs font-bold transition">➕</button>
-                        <button onclick="renameCurrentSetlist()" title="Renombrar esta pauta" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-xs transition">✏️</button>
-                        <button onclick="duplicateCurrentSetlist()" title="Duplicar pauta" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-xs transition">📋</button>
-                        <button id="btn-archive-setlist" onclick="toggleArchiveCurrentSetlist()" title="Archivar o mover al historial" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-xs transition">📦</button>
-                        <button onclick="deleteCurrentSetlist()" title="Eliminar pauta" class="bg-slate-800 hover:bg-red-500/20 text-slate-500 hover:text-red-400 p-2 rounded-xl text-xs transition">🗑️</button>
+                        <button type="button" onclick="createNewSetlist()" title="Crear nueva pauta" aria-label="Crear nueva pauta" class="bg-slate-800 hover:bg-slate-700 text-amber-400 w-9 h-9 rounded-xl flex items-center justify-center transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/circle-plus.svg')" aria-hidden="true"></span></button>
+                        <button type="button" onclick="renameCurrentSetlist()" title="Renombrar esta pauta" aria-label="Renombrar esta pauta" class="bg-slate-800 hover:bg-slate-700 text-slate-300 w-9 h-9 rounded-xl flex items-center justify-center transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/pencil.svg')" aria-hidden="true"></span></button>
+                        <button type="button" onclick="duplicateCurrentSetlist()" title="Duplicar pauta" aria-label="Duplicar pauta" class="bg-slate-800 hover:bg-slate-700 text-slate-300 w-9 h-9 rounded-xl flex items-center justify-center transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/copy.svg')" aria-hidden="true"></span></button>
+                        <button type="button" id="btn-archive-setlist" onclick="toggleArchiveCurrentSetlist()" title="Archivar o mover al historial" aria-label="Archivar o mover al historial" class="bg-slate-800 hover:bg-slate-700 text-slate-300 w-9 h-9 rounded-xl flex items-center justify-center transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/archive.svg')" aria-hidden="true"></span></button>
+                        <button type="button" onclick="deleteCurrentSetlist()" title="Eliminar pauta" aria-label="Eliminar pauta" class="bg-slate-800 hover:bg-red-500/20 text-slate-500 hover:text-red-400 w-9 h-9 rounded-xl flex items-center justify-center transition"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/trash.svg')" aria-hidden="true"></span></button>
                     </div>
                 </div>
 
@@ -525,17 +564,17 @@
     </main>
 
     <!-- Barra de Navegación Inferior (Bottom Navigation Bar) Estilo App Nativa -->
-    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-6 py-2.5 flex justify-around items-center shadow-2xl">
-        <button onclick="switchTab('setlist')" id="btn-setlist" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 transition">
-            <span class="text-lg">📋</span>
+    <nav id="bottom-nav" aria-label="Navegación principal" class="app-bottom-nav fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-3 sm:px-6 py-2.5 flex justify-around items-center shadow-2xl">
+        <button type="button" onclick="switchTab('setlist')" id="btn-setlist" class="nav-tab flex flex-col items-center gap-1 text-slate-400 hover:text-amber-400 transition" aria-label="Pauta">
+            <span class="app-icon w-5 h-5" style="--icon: url('./assets/icons/list-music.svg')" aria-hidden="true"></span>
             <span class="text-[10px] font-semibold tracking-wider uppercase">Pauta (<span id="setlist-count">0</span>)</span>
         </button>
-        <button onclick="switchTab('library')" id="btn-library" class="flex flex-col items-center gap-0.5 text-amber-400 transition">
-            <span class="text-lg">🎵</span>
+        <button type="button" onclick="switchTab('library')" id="btn-library" class="nav-tab flex flex-col items-center gap-1 text-amber-400 transition" aria-label="Canciones" aria-current="page">
+            <span class="app-icon w-5 h-5" style="--icon: url('./assets/icons/disc-3.svg')" aria-hidden="true"></span>
             <span class="text-[10px] font-semibold tracking-wider uppercase">Canciones (<span id="songs-count">0</span>)</span>
         </button>
-        <button onclick="switchTab('add')" id="btn-add" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 transition">
-            <span class="text-lg">➕</span>
+        <button type="button" onclick="switchTab('add')" id="btn-add" class="nav-tab flex flex-col items-center gap-1 text-slate-400 hover:text-amber-400 transition" aria-label="Nueva canción">
+            <span class="app-icon w-5 h-5" style="--icon: url('./assets/icons/circle-plus.svg')" aria-hidden="true"></span>
             <span class="text-[10px] font-semibold tracking-wider uppercase">Nueva</span>
         </button>
     </nav>
@@ -1476,29 +1515,39 @@
             document.getElementById('view-setlist').classList.add('hidden');
             document.getElementById('view-add').classList.add('hidden');
 
-            const setlistNavBtn = document.querySelector('button[onclick="switchTab(\'setlist\')"]');
-            const libraryNavBtn = document.querySelector('button[onclick="switchTab(\'library\')"]');
-            const addNavBtn = document.querySelector('button[onclick="switchTab(\'add\')"]');
-
-            if (setlistNavBtn) setlistNavBtn.className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 transition";
-            if (libraryNavBtn) libraryNavBtn.className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 transition";
-            if (addNavBtn) addNavBtn.className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 transition";
+            const setlistNavBtn = document.getElementById('btn-setlist');
+            const libraryNavBtn = document.getElementById('btn-library');
+            const addNavBtn = document.getElementById('btn-add');
+            const navButtons = [setlistNavBtn, libraryNavBtn, addNavBtn].filter(Boolean);
+            navButtons.forEach(button => {
+                button.className = "nav-tab flex flex-col items-center gap-1 text-slate-400 hover:text-amber-400 transition";
+                button.removeAttribute('aria-current');
+            });
 
             if (tab === 'library') {
                 document.getElementById('view-library').classList.remove('hidden');
-                if (libraryNavBtn) libraryNavBtn.className = "flex flex-col items-center gap-0.5 text-amber-400 transition";
+                if (libraryNavBtn) {
+                    libraryNavBtn.className = "nav-tab flex flex-col items-center gap-1 text-amber-400 transition";
+                    libraryNavBtn.setAttribute('aria-current', 'page');
+                }
                 renderSingerChips();
                 renderLibrary(songs);
             } else if (tab === 'viewer') {
                 document.getElementById('view-viewer').classList.remove('hidden');
             } else if (tab === 'setlist') {
                 document.getElementById('view-setlist').classList.remove('hidden');
-                if (setlistNavBtn) setlistNavBtn.className = "flex flex-col items-center gap-0.5 text-amber-400 transition";
+                if (setlistNavBtn) {
+                    setlistNavBtn.className = "nav-tab flex flex-col items-center gap-1 text-amber-400 transition";
+                    setlistNavBtn.setAttribute('aria-current', 'page');
+                }
                 renderSetlistSelector();
                 renderSetlist();
             } else if (tab === 'add') {
                 document.getElementById('view-add').classList.remove('hidden');
-                if (addNavBtn) addNavBtn.className = "flex flex-col items-center gap-0.5 text-amber-400 transition";
+                if (addNavBtn) {
+                    addNavBtn.className = "nav-tab flex flex-col items-center gap-1 text-amber-400 transition";
+                    addNavBtn.setAttribute('aria-current', 'page');
+                }
                 syncNewSongTone();
             }
             saveData();
@@ -1548,6 +1597,32 @@
             renderLibrary(filtered);
         }
 
+        function createAppIcon(iconName, className = 'w-4 h-4') {
+            const iconFiles = {
+                archive: 'archive.svg',
+                chevronDown: 'chevron-down.svg',
+                chevronUp: 'chevron-up.svg',
+                circlePlus: 'circle-plus.svg',
+                copy: 'copy.svg',
+                disc: 'disc-3.svg',
+                listMusic: 'list-music.svg',
+                pencil: 'pencil.svg',
+                piano: 'piano.svg',
+                play: 'play.svg',
+                search: 'search.svg',
+                trash: 'trash.svg',
+                x: 'x.svg'
+            };
+            const iconFile = iconFiles[iconName];
+            if (!iconFile) throw new Error(`Icono local desconocido: ${iconName}`);
+
+            const icon = document.createElement('span');
+            icon.className = `app-icon ${className}`.trim();
+            icon.style.setProperty('--icon', `url("./assets/icons/${iconFile}")`);
+            icon.setAttribute('aria-hidden', 'true');
+            return icon;
+        }
+
         function renderLibrary(list, singerToOpen = null) {
             const container = document.getElementById('songs-container');
             container.replaceChildren();
@@ -1581,9 +1656,7 @@
                     if (searchVal) {
                         const emptySearch = document.createElement('div');
                         emptySearch.className = "text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-2";
-                        const searchIcon = document.createElement('span');
-                        searchIcon.className = "text-2xl block";
-                        searchIcon.textContent = "🔍";
+                        const searchIcon = createAppIcon('search', 'w-6 h-6 text-slate-400 mx-auto');
                         const searchMessage = document.createElement('p');
                         searchMessage.className = "text-xs text-slate-400";
                         searchMessage.appendChild(document.createTextNode("Sin resultados para \""));
@@ -1604,9 +1677,7 @@
                     } else {
                         const emptyLibrary = document.createElement('div');
                         emptyLibrary.className = "text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-3";
-                        const emptyIcon = document.createElement('span');
-                        emptyIcon.className = "text-3xl block";
-                        emptyIcon.textContent = "🎸";
+                        const emptyIcon = createAppIcon('disc', 'w-8 h-8 text-amber-400 mx-auto');
                         const emptyDetails = document.createElement('div');
                         emptyDetails.className = "space-y-1";
                         const emptyTitle = document.createElement('h4');
@@ -1619,7 +1690,8 @@
                         const addFirstSong = document.createElement('button');
                         addFirstSong.type = "button";
                         addFirstSong.className = "inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-md";
-                        addFirstSong.textContent = "➕ Cargar Primera Canción";
+                        addFirstSong.append(createAppIcon('circlePlus', 'w-4 h-4'));
+                        addFirstSong.appendChild(document.createTextNode(" Cargar Primera Canción"));
                         addFirstSong.addEventListener('click', () => switchTab('add'));
                         emptyLibrary.append(emptyIcon, emptyDetails, addFirstSong);
                         container.appendChild(emptyLibrary);
@@ -1687,7 +1759,8 @@
                 addButton.type = "button";
                 addButton.title = "Añadir directo al Setlist";
                 addButton.className = "bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 text-xs p-2 rounded-lg transition";
-                addButton.textContent = "➕";
+                addButton.setAttribute('aria-label', 'Añadir directo al Setlist');
+                addButton.appendChild(createAppIcon('circlePlus'));
                 addButton.addEventListener('click', event => {
                     event.stopPropagation();
                     quickAddToSetlist(song.id);
@@ -1698,7 +1771,8 @@
                 deleteButton.type = "button";
                 deleteButton.title = "Eliminar canción";
                 deleteButton.className = "text-slate-500 hover:text-red-400 text-xs p-1.5 transition";
-                deleteButton.textContent = "🗑️";
+                deleteButton.setAttribute('aria-label', 'Eliminar canción');
+                deleteButton.appendChild(createAppIcon('trash'));
                 deleteButton.addEventListener('click', event => {
                     event.stopPropagation();
                     deleteSong(song.id);
@@ -2433,13 +2507,13 @@
             const archiveBtn = document.getElementById('btn-archive-setlist');
             if (archiveBtn) {
                 if (current && current.archived) {
-                    archiveBtn.innerText = "📂";
                     archiveBtn.title = "Reactivar esta pauta (Mover a Pautas Activas)";
-                    archiveBtn.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 p-2 rounded-xl text-xs font-bold transition";
+                    archiveBtn.setAttribute('aria-label', archiveBtn.title);
+                    archiveBtn.className = "bg-amber-500/20 text-amber-300 border border-amber-500/40 w-9 h-9 rounded-xl flex items-center justify-center transition";
                 } else {
-                    archiveBtn.innerText = "📦";
                     archiveBtn.title = "Archivar pauta actual en el Historial";
-                    archiveBtn.className = "bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-xs transition";
+                    archiveBtn.setAttribute('aria-label', archiveBtn.title);
+                    archiveBtn.className = "bg-slate-800 hover:bg-slate-700 text-slate-300 w-9 h-9 rounded-xl flex items-center justify-center transition";
                 }
             }
         }
@@ -2604,9 +2678,7 @@
                 archiveNotice.className = "bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl flex items-center justify-between text-xs text-amber-300";
                 const archiveSummary = document.createElement('div');
                 archiveSummary.className = "flex items-center gap-2 min-w-0 pr-2";
-                const archiveIcon = document.createElement('span');
-                archiveIcon.className = "text-base shrink-0";
-                archiveIcon.textContent = "📦";
+                const archiveIcon = createAppIcon('archive', 'w-4 h-4 shrink-0 text-amber-400');
                 const archiveDetails = document.createElement('div');
                 archiveDetails.className = "truncate";
                 const archiveTitle = document.createElement('span');
@@ -2623,7 +2695,8 @@
                 const restoreButton = document.createElement('button');
                 restoreButton.type = "button";
                 restoreButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-xs transition shrink-0 active:scale-95 shadow-sm";
-                restoreButton.textContent = "📂 Reactivar";
+                restoreButton.append(createAppIcon('archive', 'w-4 h-4'));
+                restoreButton.appendChild(document.createTextNode(" Reactivar"));
                 restoreButton.addEventListener('click', toggleArchiveCurrentSetlist);
                 archiveNotice.append(archiveSummary, restoreButton);
                 container.appendChild(archiveNotice);
@@ -2658,9 +2731,7 @@
                 } else {
                     const emptyCard = document.createElement('div');
                     emptyCard.className = "text-center py-10 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl space-y-3";
-                    const emptyIcon = document.createElement('span');
-                    emptyIcon.className = "text-3xl block";
-                    emptyIcon.textContent = "📋";
+                    const emptyIcon = createAppIcon('listMusic', 'w-8 h-8 text-amber-400 mx-auto');
                     const emptyDetails = document.createElement('div');
                     emptyDetails.className = "space-y-1";
                     const emptyTitle = document.createElement('h4');
@@ -2673,7 +2744,8 @@
                     const browseSongs = document.createElement('button');
                     browseSongs.type = "button";
                     browseSongs.className = "inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-md";
-                    browseSongs.textContent = "🎵 Ver Canciones para Agregar";
+                    browseSongs.append(createAppIcon('disc', 'w-4 h-4'));
+                    browseSongs.appendChild(document.createTextNode(" Ver Canciones para Agregar"));
                     browseSongs.addEventListener('click', () => switchTab('library'));
                     emptyCard.append(emptyIcon, emptyDetails, browseSongs);
                     container.appendChild(emptyCard);
@@ -2692,7 +2764,7 @@
                 playlistDetails.className = "flex items-center gap-2.5 min-w-0";
                 const playIcon = document.createElement('span');
                 playIcon.className = "w-7 h-7 rounded-lg bg-red-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm shadow-red-600/50";
-                playIcon.textContent = "▶";
+                playIcon.appendChild(createAppIcon('play', 'w-4 h-4'));
                 const playlistText = document.createElement('div');
                 playlistText.className = "min-w-0";
                 const playlistTitle = document.createElement('h5');
@@ -2738,6 +2810,9 @@
 
                 const songText = document.createElement('div');
                 songText.className = "min-w-0 truncate";
+                const songTitleLine = document.createElement('div');
+                songTitleLine.className = "flex items-center gap-1.5 min-w-0";
+                songTitleLine.appendChild(createAppIcon('disc', 'w-4 h-4 text-amber-400'));
                 const title = document.createElement('h4');
                 title.className = "font-bold text-white text-sm hover:text-amber-400 cursor-pointer truncate";
                 title.textContent = String(song.title || '');
@@ -2745,7 +2820,8 @@
                     const currentSong = getActiveSetlist().songs[index];
                     if (currentSong) openSongViewer(currentSong, 'setlist', index);
                 });
-                songText.appendChild(title);
+                songTitleLine.appendChild(title);
+                songText.appendChild(songTitleLine);
 
                 const details = document.createElement('p');
                 details.className = "text-xs text-slate-400 truncate";
@@ -2777,8 +2853,9 @@
                 moveUpButton.type = "button";
                 moveUpButton.disabled = index === 0;
                 moveUpButton.title = "Subir orden";
+                moveUpButton.setAttribute('aria-label', 'Subir canción');
                 moveUpButton.className = "bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 px-2 py-1.5 rounded text-xs";
-                moveUpButton.textContent = "▲";
+                moveUpButton.appendChild(createAppIcon('chevronUp', 'w-3.5 h-3.5'));
                 moveUpButton.addEventListener('click', () => moveSetlistItem(index, -1));
                 controls.appendChild(moveUpButton);
 
@@ -2786,15 +2863,18 @@
                 moveDownButton.type = "button";
                 moveDownButton.disabled = index === activeSetlist.songs.length - 1;
                 moveDownButton.title = "Bajar orden";
+                moveDownButton.setAttribute('aria-label', 'Bajar canción');
                 moveDownButton.className = "bg-slate-800 hover:bg-slate-700 disabled:opacity-20 text-slate-300 px-2 py-1.5 rounded text-xs";
-                moveDownButton.textContent = "▼";
+                moveDownButton.appendChild(createAppIcon('chevronDown', 'w-3.5 h-3.5'));
                 moveDownButton.addEventListener('click', () => moveSetlistItem(index, 1));
                 controls.appendChild(moveDownButton);
 
                 const playButton = document.createElement('button');
                 playButton.type = "button";
-                playButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 text-xs rounded-lg transition ml-1";
-                playButton.textContent = "Tocar";
+                playButton.setAttribute('aria-label', `Abrir ${String(song.title || 'canción')}`);
+                playButton.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 text-xs rounded-lg transition ml-1 flex items-center gap-1";
+                playButton.append(createAppIcon('play', 'w-3.5 h-3.5'));
+                playButton.appendChild(document.createTextNode("Tocar"));
                 playButton.addEventListener('click', () => {
                     const currentSong = getActiveSetlist().songs[index];
                     if (currentSong) openSongViewer(currentSong, 'setlist', index);
@@ -2804,8 +2884,9 @@
                 const removeButton = document.createElement('button');
                 removeButton.type = "button";
                 removeButton.title = "Quitar de la lista";
+                removeButton.setAttribute('aria-label', 'Quitar canción de la pauta');
                 removeButton.className = "text-slate-500 hover:text-red-400 text-xs p-1.5";
-                removeButton.textContent = "✕";
+                removeButton.appendChild(createAppIcon('x', 'w-3.5 h-3.5'));
                 removeButton.addEventListener('click', () => removeFromSetlist(index));
                 controls.appendChild(removeButton);
 
@@ -2818,7 +2899,7 @@
                 window._setlistSortable = Sortable.create(songsList, {
                     animation: 150,
                     ghostClass: 'opacity-30',
-                    chosenClass: 'ring-2 ring-amber-500/40 scale-[1.01]',
+                    chosenClass: 'setlist-sortable-chosen',
                     handle: '.drag-handle',
                     onEnd: function(evt) {
                         if (evt.oldIndex === evt.newIndex) return;
