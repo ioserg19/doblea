@@ -295,9 +295,11 @@ const PAD_CHANNEL_INFO = {
             this.stopChannel(channelId);
             if (this.audioContext && standalonePad.currentSynth === this &&
                 Object.keys(this.audioChannels).length === 0) {
+                standalonePad.synths = standalonePad.synths.filter((synth) => synth !== this);
                 standalonePad.currentNote = null;
                 standalonePad.currentSynth = null;
                 updateStandalonePadUI();
+                refreshPadMixHeader();
             }
             if (typeof showNotification === 'function') {
                 showNotification(`⚠️ No se pudo reproducir el pad ${label}.`);
@@ -638,14 +640,25 @@ function syncStandalonePadMix() {
 }
 
 function togglePadMix() {
-    const on = getPadMix().toggle();
+    const padMix = getPadMix();
+    if (!padMix.isPlaying && isStandalonePadBusy()) {
+        showNotification('Detén el Live Pad antes de iniciar el Pad Ambiental.');
+        return false;
+    }
+    const on = padMix.toggle();
     refreshPadPlayButton();
     return on;
 }
 
 function togglePadMixEnabled() {
     const padMix = getPadMix();
-    padMix.setMixEnabled(!padMix.getMixEnabled());
+    const enable = !padMix.getMixEnabled();
+    if (enable && isStandalonePadBusy()) {
+        refreshPadMixHeader();
+        showNotification('Detén el Live Pad antes de iniciar el Pad Ambiental.');
+        return;
+    }
+    padMix.setMixEnabled(enable);
     refreshPadMixHeader();
     refreshPadPlayButton();
 }
@@ -765,7 +778,23 @@ function refreshPadPlayButton() {
 function refreshPadMixHeader() {
     const toggle = document.getElementById('padmix-global-toggle');
     if (!toggle) return;
+    const container = document.getElementById('padmix-global-toggle-container');
+    const hint = document.getElementById('padmix-master-hint');
+    const standaloneBusy = isStandalonePadBusy();
     toggle.checked = getPadMix().getMixEnabled();
+    toggle.disabled = standaloneBusy;
+    toggle.setAttribute('aria-label', standaloneBusy
+        ? 'Pad Ambiental deshabilitado mientras suena el Live Pad'
+        : 'Activar o desactivar el Pad Ambiental');
+    if (container) {
+        container.title = standaloneBusy
+            ? 'Detén el Live Pad para activar el Pad Ambiental.'
+            : 'Activa o desactiva el Pad Ambiental.';
+        container.classList.toggle('cursor-not-allowed', standaloneBusy);
+        container.classList.toggle('cursor-pointer', !standaloneBusy);
+        container.classList.toggle('opacity-50', standaloneBusy);
+    }
+    if (hint) hint.classList.toggle('hidden', !standaloneBusy);
     toggle.className = toggle.checked
         ? 'relative inline-flex h-6 w-12 items-center rounded-full bg-emerald-500 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/40'
         : 'relative inline-flex h-6 w-12 items-center rounded-full bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500';
@@ -809,6 +838,15 @@ const standalonePad = {
     currentSynth: null,
     synths: []
 };
+
+function isStandalonePadBusy() {
+    return standalonePad.synths.length > 0;
+}
+
+function isAmbientPadBusy() {
+    const padMix = getPadMix();
+    return !!(padMix.isPlaying || padMix.stopTimeout);
+}
 
 function getStandalonePadAudioContext() {
     if (standalonePad.audioContext) return standalonePad.audioContext;
@@ -892,6 +930,20 @@ function toggleStandalonePadNote(note) {
         return;
     }
 
+    if (standalonePad.currentNote === note) {
+        standalonePad.currentNote = null;
+        updateStandalonePadUI();
+        retireStandalonePadSynth(standalonePad.currentSynth);
+        standalonePad.currentSynth = null;
+        refreshPadMixHeader();
+        return;
+    }
+
+    if (isAmbientPadBusy()) {
+        showNotification('Detén el Pad Ambiental antes de cambiar al Live Pad.');
+        return;
+    }
+
     let audioContext;
     try {
         audioContext = getStandalonePadAudioContext();
@@ -900,12 +952,11 @@ function toggleStandalonePadNote(note) {
         return;
     }
 
-    if (standalonePad.currentNote === note) {
-        standalonePad.currentNote = null;
-        updateStandalonePadUI();
-        retireStandalonePadSynth(standalonePad.currentSynth);
-        standalonePad.currentSynth = null;
-        return;
+    const padMix = getPadMix();
+    if (padMix.getMixEnabled()) {
+        padMix.setMixEnabled(false);
+        refreshPadMixHeader();
+        refreshPadPlayButton();
     }
 
     if (audioContext.state === 'suspended') {
@@ -939,6 +990,7 @@ function toggleStandalonePadNote(note) {
     standalonePad.currentNote = note;
     standalonePad.currentSynth = synth;
     updateStandalonePadUI();
+    refreshPadMixHeader();
 
     rampStandalonePadVoice(synth, 1, transitionDuration, 'in');
 
@@ -957,6 +1009,7 @@ function retireStandalonePadSynth(synth, fadeDuration = synth && synth.settings.
     if (!synth.isPlaying) {
         if (synth.voiceGain) synth.voiceGain.disconnect();
         standalonePad.synths = standalonePad.synths.filter((voice) => voice !== synth);
+        refreshPadMixHeader();
         return;
     }
     const duration = Math.max(0.1, fadeDuration);
@@ -965,6 +1018,7 @@ function retireStandalonePadSynth(synth, fadeDuration = synth && synth.settings.
     setTimeout(() => {
         if (synth.voiceGain) synth.voiceGain.disconnect();
         standalonePad.synths = standalonePad.synths.filter((voice) => voice !== synth);
+        refreshPadMixHeader();
     }, (duration + 0.5) * 1000);
 }
 
@@ -973,6 +1027,7 @@ function stopStandalonePad() {
     updateStandalonePadUI();
     retireStandalonePadSynth(standalonePad.currentSynth);
     standalonePad.currentSynth = null;
+    refreshPadMixHeader();
 }
 
 function openStandalonePad() {

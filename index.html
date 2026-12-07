@@ -4343,7 +4343,7 @@
         <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
             <h3 class="font-bold text-white text-sm flex items-center gap-1.5"><span class="app-icon w-4 h-4 text-amber-400" style="--icon: url('./assets/icons/sliders-horizontal.svg')" aria-hidden="true"></span> LIVE MIX — Pad Ambiental</h3>
             <div class="flex items-center gap-2">
-                <span class="text-xs text-slate-400">Master</span>
+                <span class="text-xs text-slate-400 whitespace-nowrap">Pad Ambiental</span>
                 <label class="relative inline-flex h-5 w-9 items-center rounded-full bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500 cursor-pointer" id="padmix-global-toggle-container">
                     <input type="checkbox" id="padmix-global-toggle" class="peer sr-only" onchange="togglePadMixEnabled()">
                     <div class="relative h-4 w-4 rounded-full bg-slate-300 peer-checked:bg-emerald-500 peer-checked:translate-x-5 transition-all duration-200"></div>
@@ -4351,6 +4351,7 @@
                 <button type="button" onclick="closePadSettings()" aria-label="Cerrar mixer" title="Cerrar mixer" class="ml-1 bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white w-8 h-8 rounded-lg transition flex items-center justify-center"><span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/x.svg')" aria-hidden="true"></span></button>
             </div>
         </div>
+        <p id="padmix-master-hint" role="status" class="hidden px-4 pt-3 text-[11px] leading-relaxed text-amber-300/90">El Live Pad está sonando. Detén su nota antes de activar el Pad Ambiental para evitar reproducir otra tonalidad en paralelo.</p>
 
         <div class="p-4 overflow-y-auto max-h-[60vh]">
             <div class="mb-4">
