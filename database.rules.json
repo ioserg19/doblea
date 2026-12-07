@@ -1,0 +1,40 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "ensayos_banda": {
+      ".read": "auth != null",
+      "songs": {
+        ".read": "auth != null",
+        ".write": false
+      },
+      "catalog": {
+        ".read": "auth != null",
+        "$songId": {
+          ".write": "auth != null && ((auth.token.email === 'ioserg19@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.exists() && newData.child('createdBy').val() === auth.uid && newData.child('song').child('title').isString() && newData.child('song').child('title').val().length <= 200))",
+          ".validate": "newData.hasChildren(['song', 'createdBy', 'createdAt']) && newData.child('createdBy').isString() && newData.child('createdAt').isString() && newData.child('song').child('title').isString() && newData.child('song').child('title').val().length <= 200 && (!newData.child('song').child('artist').exists() || (newData.child('song').child('artist').isString() && newData.child('song').child('artist').val().length <= 200)) && (!newData.child('song').child('lyrics').exists() || (newData.child('song').child('lyrics').isString() && newData.child('song').child('lyrics').val().length <= 50000)) && (!newData.child('song').child('notes').exists() || (newData.child('song').child('notes').isString() && newData.child('song').child('notes').val().length <= 5000))"
+        }
+      },
+      "setlists": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      },
+      "activeSetlistId": {
+        ".write": "auth != null"
+      },
+      "lastNotification": {
+        ".write": "auth != null"
+      },
+      "updatedAt": {
+        ".write": "auth != null"
+      }
+    },
+    "presencia_banda": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.child('online').val() === true && newData.child('joinedAt').isNumber()"
+      }
+    }
+  }
+}
