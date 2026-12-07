@@ -4068,6 +4068,10 @@
                 selectYouTubeVideo(context, directId, info.thumbnail, info.title, info.channel);
                 return;
             }
+            if (query.length > 100) {
+                showNotification("La búsqueda no puede superar 100 caracteres.");
+                return;
+            }
 
             const searchStatus = document.createElement('div');
             searchStatus.className = "col-span-full text-center text-xs text-amber-400 py-3 flex items-center justify-center gap-2";
@@ -4079,48 +4083,22 @@
             resultsContainer.classList.remove('hidden');
 
             let videos = [];
+            let searchError = null;
 
             try {
                 const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(query)}`);
-                if (resp.ok) {
-                    const data = await resp.json();
-                    if (data && Array.isArray(data.items) && data.items.length > 0) {
-                        videos = data.items.filter(video =>
-                            video && isValidYouTubeVideoId(video.id)
-                        );
-                    }
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data && data.error ? data.error : `Error HTTP ${resp.status}`);
                 }
-            } catch (e) {}
-
-            if (videos.length === 0) {
-                try {
-                    const proxyResp = await fetch(`https://api.allorigins.win/raw?url=` + encodeURIComponent(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`));
-                    if (proxyResp.ok) {
-                        const html = await proxyResp.text();
-                        const jsonMatch = html.match(/var ytInitialData = ({.*?});<\/script>/);
-                        if (jsonMatch) {
-                            const data = JSON.parse(jsonMatch[1]);
-                            const contents = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
-                            for (const section of contents) {
-                                const items = section.itemSectionRenderer?.contents || [];
-                                for (const item of items) {
-                                    const vr = item.videoRenderer;
-                                    if (vr && isValidYouTubeVideoId(vr.videoId)) {
-                                        videos.push({
-                                            id: vr.videoId,
-                                            title: vr.title?.runs?.[0]?.text || 'Video de YouTube',
-                                            channel: vr.ownerText?.runs?.[0]?.text || '',
-                                            duration: vr.lengthText?.simpleText || '',
-                                            thumbnail: `https://img.youtube.com/vi/${vr.videoId}/mqdefault.jpg`
-                                        });
-                                        if (videos.length >= 6) break;
-                                    }
-                                }
-                                if (videos.length >= 6) break;
-                            }
-                        }
-                    }
-                } catch (e) {}
+                if (data && Array.isArray(data.items) && data.items.length > 0) {
+                    videos = data.items.filter(video =>
+                        video && isValidYouTubeVideoId(video.id)
+                    );
+                }
+            } catch (error) {
+                searchError = error;
+                console.error('Error al buscar videos de YouTube:', error);
             }
 
             resultsContainer.replaceChildren();
@@ -4176,7 +4154,9 @@
             fallbackPanel.className = "col-span-full p-3 bg-slate-900/90 border border-amber-500/40 rounded-xl space-y-2 text-center";
             const fallbackMessage = document.createElement('p');
             fallbackMessage.className = "text-xs text-amber-300 font-semibold";
-            fallbackMessage.textContent = `¿Deseas buscar "${query}" en YouTube?`;
+            fallbackMessage.textContent = searchError
+                ? `No se pudo completar la búsqueda integrada: ${searchError.message}`
+                : `¿Deseas buscar "${query}" en YouTube?`;
 
             const actions = document.createElement('div');
             actions.className = "flex items-center justify-center gap-2 flex-wrap";
