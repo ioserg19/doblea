@@ -735,13 +735,17 @@
         firebase.initializeApp(firebaseConfig);
         const firebaseAuth = firebase.auth();
         const firebaseAppCheck = firebase.appCheck();
-        try {
-            firebaseAppCheck.activate(
-                new firebase.appCheck.ReCaptchaV3Provider('6Lf9I0EuAAAAACgE8f7N6ngNkxF16XOQMLdz5apv'),
-                true
-            );
-        } catch (error) {
-            console.error("No se pudo activar Firebase App Check:", error);
+        if (location.protocol === 'file:') {
+            console.warn('Firebase Auth y App Check requieren abrir la app desde localhost o HTTPS, no desde file://.');
+        } else {
+            try {
+                firebaseAppCheck.activate(
+                    new firebase.appCheck.ReCaptchaV3Provider('6Lf9I0EuAAAAACgE8f7N6ngNkxF16XOQMLdz5apv'),
+                    true
+                );
+            } catch (error) {
+                console.error("No se pudo activar Firebase App Check:", error);
+            }
         }
         const db = firebase.database();
         const bandaRef = db.ref('ensayos_banda');
@@ -752,6 +756,7 @@
         let isSyncingFromCloud = false; 
         let hasLoadedInitialData = false;
         let firebaseAuthReady = false;
+        let firebaseAuthErrorCode = null;
         let cloudListenersStarted = false;
         let isModeratorSession = false;
         let cloudSongIds = new Set();
@@ -856,10 +861,30 @@
             }
         }
 
+        function getFirebaseAccessErrorMessage(errorCode = firebaseAuthErrorCode) {
+            if (location.protocol === 'file:') {
+                return 'Abre Doble A desde su dirección HTTPS o desde localhost; file:// no permite el acceso seguro.';
+            }
+            if (errorCode === 'auth/configuration-not-found' || errorCode === 'auth/operation-not-allowed') {
+                return 'Activa los proveedores Anónimo y Google en Firebase Authentication.';
+            }
+            if (errorCode === 'auth/unauthorized-domain') {
+                return `Autoriza el dominio ${location.hostname} en Firebase Authentication > Dominios autorizados.`;
+            }
+            if (errorCode === 'appCheck/recaptcha-error') {
+                return 'App Check no reconoce este dominio. Verifica el dominio y la clave reCAPTCHA registrados.';
+            }
+            return 'No se pudo establecer la sesión segura. Revisa Firebase Authentication y vuelve a intentarlo.';
+        }
+
         async function toggleModeratorAuth() {
             if (isModeratorSession) {
                 await clearCurrentPresence();
                 await firebaseAuth.signOut();
+                return;
+            }
+            if (location.protocol === 'file:') {
+                showNotification(getFirebaseAccessErrorMessage());
                 return;
             }
 
@@ -876,7 +901,7 @@
             } catch (error) {
                 console.error('No se pudo iniciar el modo moderador:', error);
                 registerPresence();
-                showNotification('No se pudo iniciar el modo moderador. Inténtalo otra vez.');
+                showNotification(getFirebaseAccessErrorMessage(error.code));
             }
         }
 
@@ -1179,8 +1204,12 @@
 
             db.ref('.info/connected').on('value', (snapshot) => {
                 if (snapshot.val() === true) {
-                    updateCloudIndicator(true, 'Online');
-                    registerPresence();
+                    if (firebaseAuthReady) {
+                        updateCloudIndicator(true, 'Online');
+                        registerPresence();
+                    } else {
+                        updateCloudIndicator(false, 'Autenticación pendiente');
+                    }
                 } else {
                     updateCloudIndicator(false, hasLoadedInitialData ? 'Modo Local' : 'Conectando...');
                 }
@@ -1200,14 +1229,21 @@
                 firebaseAuthReady = false;
                 isModeratorSession = false;
                 updateModeratorButton();
+                if (location.protocol === 'file:') {
+                    firebaseAuthErrorCode = 'auth/unauthorized-domain';
+                    updateCloudIndicator(false, 'Abre desde HTTPS');
+                    return;
+                }
                 firebaseAuth.signInAnonymously().catch((error) => {
+                    firebaseAuthErrorCode = error.code || null;
                     console.error('No se pudo iniciar la sesión anónima:', error);
-                    updateCloudIndicator(false, 'Autenticación pendiente');
+                    updateCloudIndicator(false, 'Configura autenticación');
                 });
                 return;
             }
 
             firebaseAuthReady = true;
+            firebaseAuthErrorCode = null;
             isModeratorSession = isModeratorAccount(user);
             updateModeratorButton();
             startAuthenticatedCloudListeners();
@@ -3566,7 +3602,7 @@
         async function saveNewSong(e) {
             e.preventDefault();
             if (!firebaseAuthReady || !firebaseAuth.currentUser) {
-                showNotification('Espera a que la conexión segura esté lista para agregar canciones.');
+                showNotification(getFirebaseAccessErrorMessage());
                 return;
             }
             const ytUrlInput = document.getElementById('new-youtube-url');

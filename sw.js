@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ensayos-app-v34';
+const CACHE_NAME = 'ensayos-app-v35';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
