@@ -1,119 +1,154 @@
 // Vercel Serverless Function: api/youtube-search.js
-// Estrategia híbrida: Intenta YouTube Data API v3 oficial; si la clave está restringida/inactiva, recurre a scraping de respaldo
 
-const YOUTUBE_API_KEY = 'AIzaSyAXQ_fy_Fpci066gRIQzBG6BJcxF2eAVE0';
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY;
+const MAX_QUERY_LENGTH = 100;
+const ALLOWED_ORIGINS = new Set(
+    (process.env.YOUTUBE_ALLOWED_ORIGINS || '')
+        .split(',')
+        .map((origin) => normalizeOrigin(origin.trim()))
+        .filter(Boolean)
+);
 
-async function fallbackScrape(q) {
+function normalizeOrigin(value) {
     try {
-        const ytRes = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'
-            }
-        });
-
-        if (!ytRes.ok) return [];
-
-        const html = await ytRes.text();
-        const jsonMatch = html.match(/var ytInitialData = ({.*?});<\/script>/);
-        if (!jsonMatch) return [];
-
-        const data = JSON.parse(jsonMatch[1]);
-        const contents = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
-        const results = [];
-
-        for (const section of contents) {
-            const items = section.itemSectionRenderer?.contents || [];
-            for (const item of items) {
-                const vr = item.videoRenderer;
-                if (vr && vr.videoId) {
-                    const videoId = vr.videoId;
-                    const title = vr.title?.runs?.[0]?.text || 'Video de YouTube';
-                    const channel = vr.ownerText?.runs?.[0]?.text || '';
-                    const duration = vr.lengthText?.simpleText || '';
-                    const thumbnail = `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
-
-                    results.push({
-                        id: videoId,
-                        url: `https://www.youtube.com/watch?v=${videoId}`,
-                        title: title,
-                        channel: channel,
-                        duration: duration,
-                        thumbnail: thumbnail
-                    });
-
-                    if (results.length >= 8) break;
-                }
-            }
-            if (results.length >= 8) break;
-        }
-        return results;
-    } catch (e) {
-        return [];
+        return new URL(value).origin;
+    } catch (error) {
+        return null;
     }
 }
 
+function getRequestOrigin(req) {
+    const hostHeader = req.headers['x-forwarded-host'] || req.headers.host || '';
+    const protocolHeader = req.headers['x-forwarded-proto'] || '';
+    const host = hostHeader.split(',')[0].trim();
+    const protocol = protocolHeader.split(',')[0].trim() ||
+        (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host) ? 'http' : 'https');
+
+    return host ? normalizeOrigin(`${protocol}://${host}`) : null;
+}
+
+function isAllowedOrigin(origin, req) {
+    if (!origin) return true;
+    const normalizedOrigin = normalizeOrigin(origin);
+    return !!normalizedOrigin &&
+        (normalizedOrigin === getRequestOrigin(req) || ALLOWED_ORIGINS.has(normalizedOrigin));
+}
+
+function formatDuration(duration) {
+    const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    if (!match) return '';
+    const hours = match[1] ? `${match[1]}:` : '';
+    const minutes = match[2] || '0';
+    const seconds = (match[3] || '0').padStart(2, '0');
+    return `${hours}${minutes}:${seconds}`;
+}
+
 module.exports = async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    const origin = req.headers.origin;
+    if (!isAllowedOrigin(origin, req)) {
+        return res.status(403).json({ error: 'Origen no permitido.' });
+    }
+
+    res.setHeader('Vary', 'Origin');
+    if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', normalizeOrigin(origin));
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
     if (req.method === 'OPTIONS') {
-        return res.status(200).end();
+        return res.status(204).end();
+    }
+    if (req.method !== 'GET') {
+        res.setHeader('Allow', 'GET, OPTIONS');
+        return res.status(405).json({ error: 'Método no permitido.' });
+    }
+    if (!YOUTUBE_API_KEY) {
+        console.error('Falta configurar YOUTUBE_API_KEY en el entorno de Vercel.');
+        return res.status(500).json({ error: 'La búsqueda de YouTube no está configurada.' });
     }
 
-    const q = (req.query && req.query.q) ? req.query.q.trim() : '';
-
-    if (!q) {
-        return res.status(200).json({ items: [] });
+    const rawQuery = req.query && typeof req.query.q === 'string' ? req.query.q : '';
+    const query = rawQuery.trim();
+    if (!query) {
+        return res.status(200).json({ items: [], source: 'api' });
+    }
+    if (query.length > MAX_QUERY_LENGTH) {
+        return res.status(400).json({ error: `La búsqueda no puede superar ${MAX_QUERY_LENGTH} caracteres.` });
     }
 
-    // 1. Intentar con YouTube Data API v3 oficial
     try {
-        const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(q)}&key=${YOUTUBE_API_KEY}&maxResults=8&type=video&relevanceLanguage=es`;
-        const searchRes = await fetch(searchUrl);
+        const searchUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+        searchUrl.search = new URLSearchParams({
+            part: 'snippet',
+            q: query,
+            key: YOUTUBE_API_KEY,
+            maxResults: '8',
+            type: 'video',
+            relevanceLanguage: 'es'
+        }).toString();
 
-        if (searchRes.ok) {
-            const data = await searchRes.json();
-            if (data.items && data.items.length > 0) {
-                const videoIds = data.items.map(item => item.id.videoId).join(',');
-                let durations = {};
-                try {
-                    const detailsUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${videoIds}&key=${YOUTUBE_API_KEY}`;
-                    const detailsRes = await fetch(detailsUrl);
-                    if (detailsRes.ok) {
-                        const detailsData = await detailsRes.json();
-                        (detailsData.items || []).forEach(item => {
-                            const dur = item.contentDetails.duration;
-                            const match = dur.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-                            if (match) {
-                                const h = match[1] ? match[1] + ':' : '';
-                                const m = match[2] || '0';
-                                const s = (match[3] || '0').padStart(2, '0');
-                                durations[item.id] = `${h}${m}:${s}`;
-                            }
-                        });
-                    }
-                } catch (e) {}
+        const searchResponse = await fetch(searchUrl);
+        const searchData = await searchResponse.json();
+        if (!searchResponse.ok) {
+            const reason = searchData.error && searchData.error.errors &&
+                searchData.error.errors[0] && searchData.error.errors[0].reason;
+            console.error('YouTube search API error:', searchResponse.status, reason || 'unknown');
+            const quotaExceeded = reason === 'quotaExceeded';
+            return res.status(quotaExceeded ? 429 : 502).json({
+                error: quotaExceeded
+                    ? 'Se agotó la cuota diaria de búsqueda de YouTube.'
+                    : 'YouTube rechazó la búsqueda. Revisa la clave, sus restricciones y la cuota.'
+            });
+        }
 
-                const results = data.items.map(item => ({
-                    id: item.id.videoId,
-                    url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
-                    title: item.snippet.title,
-                    channel: item.snippet.channelTitle,
-                    duration: durations[item.id.videoId] || '',
-                    thumbnail: (item.snippet.thumbnails.medium || item.snippet.thumbnails.default || {}).url
-                               || `https://img.youtube.com/vi/${item.id.videoId}/mqdefault.jpg`
-                }));
+        const items = Array.isArray(searchData.items)
+            ? searchData.items.filter((item) => item && item.id && item.id.videoId && item.snippet)
+            : [];
+        const durations = {};
 
-                return res.status(200).json({ items: results, source: 'api' });
+        if (items.length) {
+            const detailsUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
+            detailsUrl.search = new URLSearchParams({
+                part: 'contentDetails',
+                id: items.map((item) => item.id.videoId).join(','),
+                key: YOUTUBE_API_KEY
+            }).toString();
+
+            try {
+                const detailsResponse = await fetch(detailsUrl);
+                if (!detailsResponse.ok) {
+                    console.warn('YouTube video details API error:', detailsResponse.status);
+                } else {
+                    const detailsData = await detailsResponse.json();
+                    (detailsData.items || []).forEach((item) => {
+                        if (item.contentDetails && item.contentDetails.duration) {
+                            durations[item.id] = formatDuration(item.contentDetails.duration);
+                        }
+                    });
+                }
+            } catch (error) {
+                console.warn('No se pudieron cargar las duraciones de YouTube:', error.message);
             }
         }
-    } catch (err) {
-        console.warn('Fallo YouTube API v3, recurriendo a fallback:', err.message);
-    }
 
-    // 2. Fallback de rescate si la API da 403 o falla
-    const fallbackResults = await fallbackScrape(q);
-    return res.status(200).json({ items: fallbackResults, source: 'fallback' });
+        const results = items.map((item) => {
+            const thumbnails = item.snippet.thumbnails || {};
+            const thumbnail = (thumbnails.medium || thumbnails.default || {}).url;
+            return {
+                id: item.id.videoId,
+                url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
+                title: item.snippet.title,
+                channel: item.snippet.channelTitle,
+                duration: durations[item.id.videoId] || '',
+                thumbnail: thumbnail || `https://img.youtube.com/vi/${item.id.videoId}/mqdefault.jpg`
+            };
+        });
+
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=300');
+        return res.status(200).json({ items: results, source: 'api' });
+    } catch (error) {
+        console.error('No se pudo consultar YouTube Data API:', error.message);
+        return res.status(502).json({ error: 'No se pudo consultar YouTube. Inténtalo de nuevo.' });
+    }
 };
