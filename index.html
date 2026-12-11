@@ -519,7 +519,7 @@
                             </div>
                             <div class="flex gap-1.5 items-center">
                                 <select id="new-tone-root" onchange="syncNewSongTone()" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white font-bold font-mono focus:outline-none focus:border-amber-500">
-                                    <option value="C">C</option><option value="C#">C# / Db</option><option value="D">D</option><option value="D#">D# / Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">F# / Gb</option><option value="G" selected>G</option><option value="G#">G# / Ab</option><option value="A">A</option><option value="A#">A# / Bb</option><option value="B">B</option>
+                                    <option value="C">C</option><option value="C#">Db</option><option value="D">D</option><option value="D#">Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">Gb</option><option value="G" selected>G</option><option value="G#">Ab</option><option value="A">A</option><option value="A#">Bb</option><option value="B">B</option>
                                 </select>
                                 <div class="bg-slate-950 border border-slate-800 rounded-xl p-0.5 flex items-center gap-0.5 shrink-0">
                                     <button type="button" id="new-mode-major" onclick="setNewSongMode('major')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950 shadow-sm">Mayor</button>
@@ -655,7 +655,7 @@
                     </div>
                     <div class="flex gap-1 items-center">
                         <select id="quick-edit-tone-root" onchange="syncQuickEditTone()" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono focus:border-amber-500 outline-none text-xs">
-                            <option value="C">C</option><option value="C#">C# / Db</option><option value="D">D</option><option value="D#">D# / Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">F# / Gb</option><option value="G">G</option><option value="G#">G# / Ab</option><option value="A">A</option><option value="A#">A# / Bb</option><option value="B">B</option>
+                            <option value="C">C</option><option value="C#">Db</option><option value="D">D</option><option value="D#">Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">Gb</option><option value="G">G</option><option value="G#">Ab</option><option value="A">A</option><option value="A#">Bb</option><option value="B">B</option>
                         </select>
                         <div class="bg-slate-950 border border-slate-700 rounded-lg p-0.5 flex items-center gap-0.5 shrink-0">
                             <button type="button" id="quick-mode-major" onclick="setQuickEditMode('major')" class="px-2 py-1 rounded text-[11px] font-bold transition bg-amber-500 text-slate-950">Mayor</button>
@@ -679,10 +679,10 @@
                     <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Círculo:</span>
                     <select id="quick-modal-tone-select" onchange="renderHarmonicCircleChips(this.value, 'quick-lyrics-harmonic-chips', 'quick-lyrics-textarea')" class="bg-slate-900 border border-slate-700 text-amber-400 font-bold text-xs rounded-lg px-2 py-0.5 focus:outline-none">
                         <optgroup label="Tonalidades Mayores">
-                            <option value="C">C</option><option value="C#">C# / Db</option><option value="D">D</option><option value="D#">D# / Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">F# / Gb</option><option value="G">G</option><option value="G#">G# / Ab</option><option value="A">A</option><option value="A#">A# / Bb</option><option value="B">B</option>
+                            <option value="C">C</option><option value="C#">Db</option><option value="D">D</option><option value="D#">Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">Gb</option><option value="G">G</option><option value="G#">Ab</option><option value="A">A</option><option value="A#">Bb</option><option value="B">B</option>
                         </optgroup>
                         <optgroup label="Tonalidades Menores">
-                            <option value="Am">Am</option><option value="A#m">A#m / Bbm</option><option value="Bm">Bm</option><option value="Cm">Cm</option><option value="C#m">C#m</option><option value="Dm">Dm</option><option value="D#m">D#m / Ebm</option><option value="Em">Em</option><option value="Fm">Fm</option><option value="F#m">F#m</option><option value="Gm">Gm</option><option value="G#m">G#m</option>
+                            <option value="Am">Am</option><option value="A#m">Bbm</option><option value="Bm">Bm</option><option value="Cm">Cm</option><option value="C#m">Dbm</option><option value="Dm">Dm</option><option value="D#m">Ebm</option><option value="Em">Em</option><option value="Fm">Fm</option><option value="F#m">Gbm</option><option value="Gm">Gm</option><option value="G#m">Abm</option>
                         </optgroup>
                     </select>
                 </div>
@@ -1058,6 +1058,22 @@
 
         const chromaticScale = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
         const flatToSharpMap = { "DB": "C#", "EB": "D#", "GB": "F#", "AB": "G#", "BB": "A#" };
+        const sharpToFlatMap = { "C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb" };
+
+        function formatNoteForDisplay(note) {
+            if (typeof note !== 'string') return note;
+            const match = note.match(/^([A-Ga-g][#b]?)(.*)$/);
+            if (!match) return note;
+            const root = match[1].toUpperCase();
+            const suffix = match[2];
+            const flatRoot = sharpToFlatMap[root] || (flatToSharpMap[root] ? root : root);
+            return flatRoot + suffix;
+        }
+
+        function formatChordForDisplay(chord) {
+            if (typeof chord !== 'string') return chord;
+            return chord.replace(/([A-Ga-g][#b]?)/g, note => formatNoteForDisplay(note));
+        }
 
         // Procesa y renderiza datos provenientes de Firebase
         function applyCloudData(data) {
@@ -1455,7 +1471,7 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = "px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-mono font-bold text-xs shrink-0 transition active:scale-95 border border-slate-700/60 shadow-sm";
-                btn.innerText = `[${chord}]`;
+                btn.innerText = `[${formatChordForDisplay(chord)}]`;
                 btn.onclick = (e) => {
                     e.preventDefault();
                     insertChordAtCursor(`[${chord}]`, targetTextareaId);
@@ -1466,7 +1482,7 @@
 
         function updateNewSongHarmonicCircle(tone) {
             const badge = document.getElementById('new-song-tone-badge');
-            if (badge) badge.innerText = tone;
+            if (badge) badge.innerText = formatNoteForDisplay(tone);
             renderHarmonicCircleChips(tone, 'new-song-harmonic-chips', 'new-lyrics');
         }
 
@@ -1480,11 +1496,11 @@
             if (isMinor) {
                 // De menor a relativo Mayor (+3 semitonos, ej: Am -> C, Em -> G)
                 let relIdx = (idx + 3) % 12;
-                return chromaticScale[relIdx];
+                return formatNoteForDisplay(chromaticScale[relIdx]);
             } else {
                 // De Mayor a relativo Menor (+9 semitonos / -3 semitonos, ej: C -> Am, G -> Em)
                 let relIdx = (idx + 9) % 12;
-                return chromaticScale[relIdx] + 'm';
+                return formatNoteForDisplay(chromaticScale[relIdx] + 'm');
             }
         }
 
@@ -1514,7 +1530,9 @@
                 if (hiddenTone) hiddenTone.value = fullTone;
                 const rel = getRelativeTone(fullTone);
                 const rootIdx = chromaticScale.indexOf(normalizeNote(rootVal));
-                const dom7 = rootIdx !== -1 ? chromaticScale[(rootIdx + 7) % 12] + '7' : '';
+                const dom7 = rootIdx !== -1
+                    ? formatChordForDisplay(chromaticScale[(rootIdx + 7) % 12] + '7')
+                    : '';
                 if (hint) {
                     if (dom7 && rel) hint.innerText = `Dominante: ${dom7} • Relativo: ${rel}`;
                     else if (rel) hint.innerText = `Relativo Mayor: ${rel}`;
@@ -2321,8 +2339,8 @@
             transposeSteps = 0;
             renderViewerSingerSelector(catalogSong, version.key);
             setSingerBadge(version.singer);
-            document.getElementById('current-tone-label').innerText = versionTone;
-            document.getElementById('view-tone-badge').innerText = versionTone;
+            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(versionTone);
+            document.getElementById('view-tone-badge').innerText = formatNoteForDisplay(versionTone);
             startVisualMetronome(activeSong.bpm);
             renderChordChart();
         }
@@ -2381,11 +2399,11 @@
             const baseTone = activeSong.currentToneInSession || activeSong.tone || 'C';
             const toneLabel = document.getElementById('current-tone-label');
             if (toneLabel) {
-                toneLabel.innerText = baseTone;
+                toneLabel.innerText = formatNoteForDisplay(baseTone);
             }
             const viewToneBadge = document.getElementById('view-tone-badge');
             if (viewToneBadge) {
-                viewToneBadge.innerText = baseTone;
+                viewToneBadge.innerText = formatNoteForDisplay(baseTone);
             }
 
             const mgmtPanel = document.getElementById('library-management-panel');
@@ -2526,9 +2544,9 @@
             transposeSteps += steps;
             let baseTone = activeSong.currentToneInSession || activeSong.tone || 'C';
             let newTone = transposeChord(baseTone, transposeSteps);
-            document.getElementById('current-tone-label').innerText = newTone;
+            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(newTone);
             const viewToneBadge = document.getElementById('view-tone-badge');
-            if (viewToneBadge) viewToneBadge.innerText = newTone;
+            if (viewToneBadge) viewToneBadge.innerText = formatNoteForDisplay(newTone);
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
@@ -2538,9 +2556,9 @@
             const currentScroll = window.scrollY;
             transposeSteps = 0;
             let baseTone = activeSong.currentToneInSession || activeSong.tone || 'C';
-            document.getElementById('current-tone-label').innerText = baseTone;
+            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(baseTone);
             const viewToneBadge = document.getElementById('view-tone-badge');
-            if (viewToneBadge) viewToneBadge.innerText = baseTone;
+            if (viewToneBadge) viewToneBadge.innerText = formatNoteForDisplay(baseTone);
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
@@ -2698,7 +2716,7 @@
                             
                             const chordSpan = document.createElement('span');
                             chordSpan.className = "chord-text";
-                            chordSpan.innerText = currentChord || '\u00A0';
+                            chordSpan.innerText = currentChord ? formatChordForDisplay(currentChord) : '\u00A0';
 
                             const lyricSpan = document.createElement('span');
                             lyricSpan.className = "lyric-text";
@@ -2718,7 +2736,7 @@
                     chunk.className = "chord-block";
                     const chordSpan = document.createElement('span');
                     chordSpan.className = "chord-text";
-                    chordSpan.textContent = currentChord;
+                    chordSpan.textContent = formatChordForDisplay(currentChord);
                     const lyricSpan = document.createElement('span');
                     lyricSpan.className = "lyric-text";
                     lyricSpan.textContent = '\u00A0';
@@ -3949,11 +3967,11 @@
             
             const toneLabel = document.getElementById('current-tone-label');
             if (toneLabel) {
-                toneLabel.innerText = activeSong.tone;
+                toneLabel.innerText = formatNoteForDisplay(activeSong.tone);
             }
             const viewToneBadge = document.getElementById('view-tone-badge');
             if (viewToneBadge) {
-                viewToneBadge.innerText = activeSong.tone;
+                viewToneBadge.innerText = formatNoteForDisplay(activeSong.tone);
             }
             if (inCatalog) renderViewerSingerSelector(inCatalog, activeSingerVersionKey);
 
@@ -4740,16 +4758,16 @@
         <div class="p-4">
             <div id="live-pad-grid" class="grid grid-cols-3 gap-2.5">
                 <button type="button" data-live-pad-note="C" aria-pressed="false" onclick="toggleStandalonePadNote('C')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">C</button>
-                <button type="button" data-live-pad-note="C#" aria-pressed="false" onclick="toggleStandalonePadNote('C#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">C#</button>
+                <button type="button" data-live-pad-note="C#" aria-pressed="false" onclick="toggleStandalonePadNote('C#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Db</button>
                 <button type="button" data-live-pad-note="D" aria-pressed="false" onclick="toggleStandalonePadNote('D')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">D</button>
-                <button type="button" data-live-pad-note="D#" aria-pressed="false" onclick="toggleStandalonePadNote('D#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">D#</button>
+                <button type="button" data-live-pad-note="D#" aria-pressed="false" onclick="toggleStandalonePadNote('D#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Eb</button>
                 <button type="button" data-live-pad-note="E" aria-pressed="false" onclick="toggleStandalonePadNote('E')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">E</button>
                 <button type="button" data-live-pad-note="F" aria-pressed="false" onclick="toggleStandalonePadNote('F')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">F</button>
-                <button type="button" data-live-pad-note="F#" aria-pressed="false" onclick="toggleStandalonePadNote('F#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">F#</button>
+                <button type="button" data-live-pad-note="F#" aria-pressed="false" onclick="toggleStandalonePadNote('F#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Gb</button>
                 <button type="button" data-live-pad-note="G" aria-pressed="false" onclick="toggleStandalonePadNote('G')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">G</button>
-                <button type="button" data-live-pad-note="G#" aria-pressed="false" onclick="toggleStandalonePadNote('G#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">G#</button>
+                <button type="button" data-live-pad-note="G#" aria-pressed="false" onclick="toggleStandalonePadNote('G#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Ab</button>
                 <button type="button" data-live-pad-note="A" aria-pressed="false" onclick="toggleStandalonePadNote('A')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">A</button>
-                <button type="button" data-live-pad-note="A#" aria-pressed="false" onclick="toggleStandalonePadNote('A#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">A#</button>
+                <button type="button" data-live-pad-note="A#" aria-pressed="false" onclick="toggleStandalonePadNote('A#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Bb</button>
                 <button type="button" data-live-pad-note="B" aria-pressed="false" onclick="toggleStandalonePadNote('B')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">B</button>
             </div>
         </div>
