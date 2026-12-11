@@ -1066,6 +1066,7 @@
             hasLoadedInitialData = true;
             const legacySongs = normalizeCloudSongList(data.songs);
             const mergedById = new Map(legacySongs.map(song => [String(song.id), song]));
+            const catalogAdditions = new Map();
             catalogOverlays = data.catalog && typeof data.catalog === 'object' ? data.catalog : {};
             deletedSongs = [];
             cloudSongIds = new Set(legacySongs.map(song => String(song.id)));
@@ -1079,6 +1080,12 @@
                     if (deletedSong) deletedSongs.push({ ...deletedSong, deletedAt: record.deletedAt });
                     mergedById.delete(String(deletedSong && deletedSong.id || key));
                 } else if (record.song) {
+                    if (!mergedById.has(key)) {
+                        catalogAdditions.set(key, {
+                            song: record.song,
+                            createdAt: record.createdAt || record.updatedAt || record.song.createdAt || ''
+                        });
+                    }
                     mergedById.set(String(record.song.id), record.song);
                 }
             });
@@ -1091,12 +1098,26 @@
                     if (deletedSong) deletedSongs.push({ ...deletedSong, deletedAt: record.deletedAt });
                     mergedById.delete(String(deletedSong && deletedSong.id || key));
                 } else if (record.song) {
+                    if (!mergedById.has(key) && !catalogAdditions.has(key)) {
+                        catalogAdditions.set(key, {
+                            song: record.song,
+                            createdAt: record.createdAt || record.updatedAt || record.song.createdAt || ''
+                        });
+                    }
                     mergedById.set(String(record.song.id), record.song);
                 }
             });
             deletedSongs = [...new Map(deletedSongs.map(song => [String(song.id), song])).values()];
 
-            const incomingSongs = [...mergedById.values()];
+            const orderedCatalogAdditions = [...catalogAdditions.values()].sort((a, b) =>
+                String(b.createdAt).localeCompare(String(a.createdAt))
+            );
+            const incomingSongs = [
+                ...orderedCatalogAdditions.map(entry => entry.song),
+                ...[...mergedById.values()].filter(song =>
+                    !orderedCatalogAdditions.some(entry => String(entry.song.id) === String(song.id))
+                )
+            ];
             songs = mergeDuplicateSongs(incomingSongs);
             const cloudSongsWereMerged = songs.length < incomingSongs.length;
             try {
@@ -3623,6 +3644,7 @@
             const newSong = {
                 id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 createdBy: firebaseAuth.currentUser.uid,
+                createdAt: new Date().toISOString(),
                 title,
                 artist,
                 singer: newSingerInput || 'Sin asignar',
@@ -3656,7 +3678,7 @@
                 ['rhythm', 'bpm', 'youtubeUrl', 'youtubeTitle', 'notes', 'lyrics', 'tone'].forEach(field => {
                     if (!updatedSong[field] && newSong[field]) updatedSong[field] = newSong[field];
                 });
-                songs = songs.map(song => song.id === duplicate.id ? updatedSong : song);
+                songs = [updatedSong, ...songs.filter(song => song.id !== duplicate.id)];
                 queueCatalogSong(updatedSong, { updatedBy: firebaseAuth.currentUser.uid, updatedAt: new Date().toISOString() });
             } else {
                 songs = mergeDuplicateSongs([newSong, ...songs]);
@@ -3666,6 +3688,7 @@
             document.getElementById('add-song-form').reset();
             clearSelectedYouTube('new');
             switchTab('library');
+            window.scrollTo({ top: 0, behavior: 'instant' });
             const synced = await syncUploadToCloud(true);
             showNotification(synced ? '¡Canción agregada al repertorio compartido!' : 'Canción guardada localmente; sincronización pendiente.');
         }
