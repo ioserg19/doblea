@@ -2123,7 +2123,7 @@
 
                     const tone = document.createElement('span');
                     tone.className = "font-mono text-amber-400";
-                    tone.textContent = String(version.tone || song.tone || 'C');
+                    tone.textContent = formatNoteForDisplay(String(version.tone || song.tone || 'C'));
                     singerTone.appendChild(tone);
                     singerToneContainer.appendChild(singerTone);
                 });
@@ -2245,7 +2245,7 @@
                 select2: {
                     label: 'Tono para esta presentación',
                     value: defaultTone,
-                    options: toneOptions.map(tone => ({ value: tone, label: tone }))
+                    options: toneOptions.map(tone => ({ value: tone, label: formatNoteForDisplay(tone) }))
                 }
             });
             if (!selection) return;
@@ -2270,7 +2270,7 @@
             };
             activeSetlist.songs.push(item);
             saveData();
-            showNotification(`"${target.title}" agregada a "${activeSetlist.name}" (Cantante: ${singerInput}, Tono: ${selectedTone})`);
+            showNotification(`"${target.title}" agregada a "${activeSetlist.name}" (Cantante: ${singerInput}, Tono: ${formatNoteForDisplay(selectedTone)})`);
             syncUploadToCloud(true);
         }
 
@@ -3221,7 +3221,7 @@
                 details.appendChild(document.createTextNode(" • Tono: "));
                 const tone = document.createElement('strong');
                 tone.className = "text-amber-300 font-mono";
-                tone.textContent = String(song.currentToneInSession || song.tone || '');
+                tone.textContent = formatNoteForDisplay(String(song.currentToneInSession || song.tone || ''));
                 details.appendChild(tone);
                 if (hasYt) {
                     details.appendChild(document.createTextNode(" • "));
@@ -3464,7 +3464,8 @@
                     text += `\n🎤 *: ${singerName}*\n`;
                 }
 
-                text += `  ${i + 1}. *${song.title}* (Tono: *${song.currentToneInSession || song.tone}*)${hasYt}\n`;
+                const displayedTone = formatNoteForDisplay(song.currentToneInSession || song.tone || 'C');
+                text += `  ${i + 1}. *${song.title}* (Tono: *${displayedTone}*)${hasYt}\n`;
             });
 
             const playlistInfo = getSetlistPlaylistUrl(active);
@@ -3578,12 +3579,12 @@
                 'Nombre del nuevo vocalista:',
                 'Nuevo Vocalista',
                 'Tono para este vocalista:',
-                activeSong.tone || 'C'
+                formatNoteForDisplay(activeSong.tone || 'C')
             );
             if (!res || !res.val1 || !res.val1.trim()) return;
 
             const otherSinger = res.val1.trim();
-            const newTone = (res.val2 || activeSong.tone || 'C').trim().toUpperCase();
+            const newTone = normalizeNote((res.val2 || activeSong.tone || 'C').trim().toUpperCase());
             const catalogSong = songs.find(song => song.id === activeSong.id) || activeSong;
             const singerVersions = Array.isArray(catalogSong.singerVersions) ? catalogSong.singerVersions : [];
             if (singerVersions.some(version => version.singer.toLowerCase() === otherSinger.toLowerCase())) {
