@@ -519,7 +519,7 @@
                             </div>
                             <div class="flex gap-1.5 items-center">
                                 <select id="new-tone-root" onchange="syncNewSongTone()" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white font-bold font-mono focus:outline-none focus:border-amber-500">
-                                    <option value="C">C</option><option value="C#">Db</option><option value="D">D</option><option value="D#">Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">Gb</option><option value="G" selected>G</option><option value="G#">Ab</option><option value="A">A</option><option value="A#">Bb</option><option value="B">B</option>
+                                    <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G" selected>G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
                                 </select>
                                 <div class="bg-slate-950 border border-slate-800 rounded-xl p-0.5 flex items-center gap-0.5 shrink-0">
                                     <button type="button" id="new-mode-major" onclick="setNewSongMode('major')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950 shadow-sm">Mayor</button>
@@ -655,7 +655,7 @@
                     </div>
                     <div class="flex gap-1 items-center">
                         <select id="quick-edit-tone-root" onchange="syncQuickEditTone()" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono focus:border-amber-500 outline-none text-xs">
-                            <option value="C">C</option><option value="C#">Db</option><option value="D">D</option><option value="D#">Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">Gb</option><option value="G">G</option><option value="G#">Ab</option><option value="A">A</option><option value="A#">Bb</option><option value="B">B</option>
+                            <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
                         </select>
                         <div class="bg-slate-950 border border-slate-700 rounded-lg p-0.5 flex items-center gap-0.5 shrink-0">
                             <button type="button" id="quick-mode-major" onclick="setQuickEditMode('major')" class="px-2 py-1 rounded text-[11px] font-bold transition bg-amber-500 text-slate-950">Mayor</button>
@@ -679,7 +679,7 @@
                     <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Círculo:</span>
                     <select id="quick-modal-tone-select" onchange="renderHarmonicCircleChips(this.value, 'quick-lyrics-harmonic-chips', 'quick-lyrics-textarea')" class="bg-slate-900 border border-slate-700 text-amber-400 font-bold text-xs rounded-lg px-2 py-0.5 focus:outline-none">
                         <optgroup label="Tonalidades Mayores">
-                            <option value="C">C</option><option value="C#">Db</option><option value="D">D</option><option value="D#">Eb</option><option value="E">E</option><option value="F">F</option><option value="F#">Gb</option><option value="G">G</option><option value="G#">Ab</option><option value="A">A</option><option value="A#">Bb</option><option value="B">B</option>
+                            <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
                         </optgroup>
                         <optgroup label="Tonalidades Menores">
                             <option value="Am">Am</option><option value="A#m">Bbm</option><option value="Bm">Bm</option><option value="Cm">Cm</option><option value="C#m">Dbm</option><option value="Dm">Dm</option><option value="D#m">Ebm</option><option value="Em">Em</option><option value="Fm">Fm</option><option value="F#m">Gbm</option><option value="Gm">Gm</option><option value="G#m">Abm</option>
@@ -1058,7 +1058,6 @@
 
         const chromaticScale = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
         const flatToSharpMap = { "DB": "C#", "EB": "D#", "GB": "F#", "AB": "G#", "BB": "A#" };
-        const sharpToFlatMap = { "C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb" };
 
         function formatNoteForDisplay(note) {
             if (typeof note !== 'string') return note;
@@ -1066,8 +1065,8 @@
             if (!match) return note;
             const root = match[1].toUpperCase();
             const suffix = match[2];
-            const flatRoot = sharpToFlatMap[root] || (flatToSharpMap[root] ? root : root);
-            return flatRoot + suffix;
+            const sharpRoot = flatToSharpMap[root] || root;
+            return sharpRoot + suffix;
         }
 
         function formatChordForDisplay(chord) {
@@ -4759,14 +4758,14 @@
         <div class="p-4">
             <div id="live-pad-grid" class="grid grid-cols-3 gap-2.5">
                 <button type="button" data-live-pad-note="C" aria-pressed="false" onclick="toggleStandalonePadNote('C')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">C</button>
-                <button type="button" data-live-pad-note="C#" aria-pressed="false" onclick="toggleStandalonePadNote('C#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Db</button>
+                <button type="button" data-live-pad-note="C#" aria-pressed="false" onclick="toggleStandalonePadNote('C#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">C#</button>
                 <button type="button" data-live-pad-note="D" aria-pressed="false" onclick="toggleStandalonePadNote('D')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">D</button>
                 <button type="button" data-live-pad-note="D#" aria-pressed="false" onclick="toggleStandalonePadNote('D#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Eb</button>
                 <button type="button" data-live-pad-note="E" aria-pressed="false" onclick="toggleStandalonePadNote('E')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">E</button>
                 <button type="button" data-live-pad-note="F" aria-pressed="false" onclick="toggleStandalonePadNote('F')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">F</button>
-                <button type="button" data-live-pad-note="F#" aria-pressed="false" onclick="toggleStandalonePadNote('F#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Gb</button>
+                <button type="button" data-live-pad-note="F#" aria-pressed="false" onclick="toggleStandalonePadNote('F#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">F#</button>
                 <button type="button" data-live-pad-note="G" aria-pressed="false" onclick="toggleStandalonePadNote('G')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">G</button>
-                <button type="button" data-live-pad-note="G#" aria-pressed="false" onclick="toggleStandalonePadNote('G#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Ab</button>
+                <button type="button" data-live-pad-note="G#" aria-pressed="false" onclick="toggleStandalonePadNote('G#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">G#</button>
                 <button type="button" data-live-pad-note="A" aria-pressed="false" onclick="toggleStandalonePadNote('A')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">A</button>
                 <button type="button" data-live-pad-note="A#" aria-pressed="false" onclick="toggleStandalonePadNote('A#')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">Bb</button>
                 <button type="button" data-live-pad-note="B" aria-pressed="false" onclick="toggleStandalonePadNote('B')" class="min-h-20 rounded-xl border border-slate-700 bg-slate-800 hover:border-amber-400/70 hover:bg-slate-700 text-white text-xl font-black transition-all duration-200 active:scale-95">B</button>
