@@ -1173,9 +1173,16 @@
 
         let myPresenceRef = null;
         let myPresenceUid = null;
+        let presenceHeartbeatInterval = null;
+        const PRESENCE_HEARTBEAT_MS = 60 * 1000;
+        const PRESENCE_STALE_AFTER_MS = 5 * 60 * 1000;
 
         async function clearCurrentPresence() {
             if (!myPresenceRef) return;
+            if (presenceHeartbeatInterval) {
+                clearInterval(presenceHeartbeatInterval);
+                presenceHeartbeatInterval = null;
+            }
             const currentRef = myPresenceRef;
             myPresenceRef = null;
             myPresenceUid = null;
@@ -1206,6 +1213,18 @@
                 online: true,
                 joinedAt: firebase.database.ServerValue.TIMESTAMP
             }).catch(error => console.error('No se pudo registrar la presencia:', error));
+
+            if (!presenceHeartbeatInterval) {
+                presenceHeartbeatInterval = setInterval(() => {
+                    if (!myPresenceRef) return;
+                    myPresenceRef.set({
+                        online: true,
+                        joinedAt: firebase.database.ServerValue.TIMESTAMP
+                    }).catch(error =>
+                        console.warn('No se pudo actualizar la presencia:', error)
+                    );
+                }, PRESENCE_HEARTBEAT_MS);
+            }
         }
 
         function startAuthenticatedCloudListeners() {
@@ -1253,7 +1272,7 @@
 
             presenceRef.on('value', (snapshot) => {
                 const data = snapshot.val();
-                updateOnlineUsersCount(data ? Object.keys(data).length : 1);
+                updateOnlineUsersCount(getActivePresenceCount(data));
             }, (error) => {
                 console.error('No se pudo leer la presencia del grupo:', error);
                 updateOnlineUsersCount(1);
@@ -1292,6 +1311,19 @@
             if (countEl) {
                 countEl.innerText = count;
             }
+        }
+
+        function getActivePresenceCount(data) {
+            if (!data || typeof data !== 'object') return 1;
+            const now = Date.now();
+            const activeCount = Object.values(data).filter((presence) =>
+                presence &&
+                presence.online === true &&
+                typeof presence.joinedAt === 'number' &&
+                presence.joinedAt >= now - PRESENCE_STALE_AFTER_MS &&
+                presence.joinedAt <= now + PRESENCE_STALE_AFTER_MS
+            ).length;
+            return Math.max(activeCount, 1);
         }
 
         window.addEventListener('beforeunload', () => {
