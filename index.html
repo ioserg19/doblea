@@ -519,7 +519,7 @@
                             </div>
                             <div class="flex gap-1.5 items-center">
                                 <select id="new-tone-root" onchange="syncNewSongTone()" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white font-bold font-mono focus:outline-none focus:border-amber-500">
-                                    <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G" selected>G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
+                                    <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G" selected>G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A# / Bb</option><option value="B">B</option>
                                 </select>
                                 <div class="bg-slate-950 border border-slate-800 rounded-xl p-0.5 flex items-center gap-0.5 shrink-0">
                                     <button type="button" id="new-mode-major" onclick="setNewSongMode('major')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950 shadow-sm">Mayor</button>
@@ -655,7 +655,7 @@
                     </div>
                     <div class="flex gap-1 items-center">
                         <select id="quick-edit-tone-root" onchange="syncQuickEditTone()" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-bold font-mono focus:border-amber-500 outline-none text-xs">
-                            <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
+                            <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A# / Bb</option><option value="B">B</option>
                         </select>
                         <div class="bg-slate-950 border border-slate-700 rounded-lg p-0.5 flex items-center gap-0.5 shrink-0">
                             <button type="button" id="quick-mode-major" onclick="setQuickEditMode('major')" class="px-2 py-1 rounded text-[11px] font-bold transition bg-amber-500 text-slate-950">Mayor</button>
@@ -679,7 +679,7 @@
                     <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Círculo:</span>
                     <select id="quick-modal-tone-select" onchange="renderHarmonicCircleChips(this.value, 'quick-lyrics-harmonic-chips', 'quick-lyrics-textarea')" class="bg-slate-900 border border-slate-700 text-amber-400 font-bold text-xs rounded-lg px-2 py-0.5 focus:outline-none">
                         <optgroup label="Tonalidades Mayores">
-                            <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
+                            <option value="C">C</option><option value="C#">C#</option><option value="D">D</option><option value="D#">D#</option><option value="E">E</option><option value="F">F</option><option value="F#">F#</option><option value="G">G</option><option value="G#">G#</option><option value="A">A</option><option value="A#">A# / Bb</option><option value="B">B</option>
                         </optgroup>
                         <optgroup label="Tonalidades Menores">
                             <option value="Am">Am</option><option value="A#m">Bbm</option><option value="Bm">Bm</option><option value="Cm">Cm</option><option value="C#m">Dbm</option><option value="Dm">Dm</option><option value="D#m">Ebm</option><option value="Em">Em</option><option value="Fm">Fm</option><option value="F#m">Gbm</option><option value="Gm">Gm</option><option value="G#m">Abm</option>
@@ -934,12 +934,11 @@
         }
 
         function hasSyncableCatalogChanges() {
-            const user = firebaseAuth.currentUser;
-            if (!user) return false;
-            return Object.entries(pendingCatalogChanges).some(([key, record]) => {
+            if (!firebaseAuth.currentUser) return false;
+            return Object.values(pendingCatalogChanges).some(record => {
                 if (!record || typeof record !== 'object') return false;
                 if (isModeratorSession) return true;
-                return !catalogOverlays[key] && !record.deletedAt && record.createdBy === user.uid;
+                return !record.deletedAt;
             });
         }
 
@@ -1058,20 +1057,28 @@
 
         const chromaticScale = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
         const flatToSharpMap = { "DB": "C#", "EB": "D#", "GB": "F#", "AB": "G#", "BB": "A#" };
+        const sharpToFlatMap = { "C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb" };
 
-        function formatNoteForDisplay(note) {
+        function isFlatNotationTone(tone) {
+            if (typeof tone !== 'string') return false;
+            const match = tone.trim().match(/^([A-Ga-g])([#b]?)(?:m)?$/i);
+            return !!match && normalizeNote(`${match[1]}${match[2]}`) === 'A#';
+        }
+
+        function formatNoteForDisplay(note, preferFlat = isFlatNotationTone(note)) {
             if (typeof note !== 'string') return note;
             const match = note.match(/^([A-Ga-g][#b]?)(.*)$/);
             if (!match) return note;
             const root = match[1].toUpperCase();
             const suffix = match[2];
             const sharpRoot = flatToSharpMap[root] || root;
+            if (preferFlat) return (sharpToFlatMap[sharpRoot] || sharpRoot) + suffix;
             return sharpRoot + suffix;
         }
 
-        function formatChordForDisplay(chord) {
+        function formatChordForDisplay(chord, preferFlat = isFlatNotationTone(activeSong?.tone)) {
             if (typeof chord !== 'string') return chord;
-            return chord.replace(/([A-Ga-g][#b]?)/g, note => formatNoteForDisplay(note));
+            return chord.replace(/([A-Ga-g][#b]?)/g, note => formatNoteForDisplay(note, preferFlat));
         }
 
         // Procesa y renderiza datos provenientes de Firebase
@@ -1356,7 +1363,6 @@
             }
 
             try {
-                const user = firebaseAuth.currentUser;
                 for (const key of Object.keys(pendingCatalogChanges)) {
                     const record = pendingCatalogChanges[key];
                     if (!record || typeof record !== 'object') {
@@ -1369,8 +1375,7 @@
                         continue;
                     }
 
-                    const isOwnAddition = !existing && !record.deletedAt && record.createdBy === user.uid;
-                    if (!isModeratorSession && !isOwnAddition) continue;
+                    if (record.deletedAt && !isModeratorSession) continue;
 
                     await catalogRef.child(key).set(record);
                     catalogOverlays[key] = record;
@@ -1502,7 +1507,7 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = "px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-mono font-bold text-xs shrink-0 transition active:scale-95 border border-slate-700/60 shadow-sm";
-                btn.innerText = `[${formatChordForDisplay(chord)}]`;
+                btn.innerText = `[${formatChordForDisplay(chord, isFlatNotationTone(tone))}]`;
                 btn.onclick = (e) => {
                     e.preventDefault();
                     insertChordAtCursor(`[${chord}]`, targetTextareaId);
@@ -1527,11 +1532,11 @@
             if (isMinor) {
                 // De menor a relativo Mayor (+3 semitonos, ej: Am -> C, Em -> G)
                 let relIdx = (idx + 3) % 12;
-                return formatNoteForDisplay(chromaticScale[relIdx]);
+                return formatNoteForDisplay(chromaticScale[relIdx], isFlatNotationTone(tone));
             } else {
                 // De Mayor a relativo Menor (+9 semitonos / -3 semitonos, ej: C -> Am, G -> Em)
                 let relIdx = (idx + 9) % 12;
-                return formatNoteForDisplay(chromaticScale[relIdx] + 'm');
+                return formatNoteForDisplay(chromaticScale[relIdx] + 'm', isFlatNotationTone(tone));
             }
         }
 
@@ -1562,7 +1567,7 @@
                 const rel = getRelativeTone(fullTone);
                 const rootIdx = chromaticScale.indexOf(normalizeNote(rootVal));
                 const dom7 = rootIdx !== -1
-                    ? formatChordForDisplay(chromaticScale[(rootIdx + 7) % 12] + '7')
+                    ? formatChordForDisplay(chromaticScale[(rootIdx + 7) % 12] + '7', isFlatNotationTone(fullTone))
                     : '';
                 if (hint) {
                     if (dom7 && rel) hint.innerText = `Dominante: ${dom7} • Relativo: ${rel}`;
@@ -2575,9 +2580,10 @@
             transposeSteps += steps;
             let baseTone = activeSong.currentToneInSession || activeSong.tone || 'C';
             let newTone = transposeChord(baseTone, transposeSteps);
-            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(newTone);
+            const preferFlat = isFlatNotationTone(activeSong.tone);
+            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(newTone, preferFlat);
             const viewToneBadge = document.getElementById('view-tone-badge');
-            if (viewToneBadge) viewToneBadge.innerText = formatNoteForDisplay(newTone);
+            if (viewToneBadge) viewToneBadge.innerText = formatNoteForDisplay(newTone, preferFlat);
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
@@ -2587,9 +2593,10 @@
             const currentScroll = window.scrollY;
             transposeSteps = 0;
             let baseTone = activeSong.currentToneInSession || activeSong.tone || 'C';
-            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(baseTone);
+            const preferFlat = isFlatNotationTone(activeSong.tone);
+            document.getElementById('current-tone-label').innerText = formatNoteForDisplay(baseTone, preferFlat);
             const viewToneBadge = document.getElementById('view-tone-badge');
-            if (viewToneBadge) viewToneBadge.innerText = formatNoteForDisplay(baseTone);
+            if (viewToneBadge) viewToneBadge.innerText = formatNoteForDisplay(baseTone, preferFlat);
             renderChordChart();
             window.scrollTo({ top: currentScroll, behavior: 'instant' });
             try { if (window.PadMix) window.PadMix.syncTone(); } catch (e) {}
@@ -3540,9 +3547,8 @@
 
         function saveSongEdits() {
             if (!activeSong) return;
-            const catalogEntry = songs.find(s => s.id === activeSong.id);
-            if (catalogEntry && !isModeratorSession && viewerSource === 'library') {
-                showNotification('Solo el moderador puede cambiar datos del catálogo.');
+            if (!firebaseAuthReady || !firebaseAuth.currentUser) {
+                showNotification(getFirebaseAccessErrorMessage());
                 return;
             }
             const savedWindowScroll = window.scrollY;
@@ -3557,7 +3563,7 @@
             transposeSteps = 0;
 
             const inCatalog = songs.find(s => s.id === activeSong.id);
-            if (inCatalog && isModeratorSession) {
+            if (inCatalog) {
                 const versions = ensureSongSingerVersions(inCatalog);
                 const selectedVersion = versions.find(version =>
                     String(version.key) === String(activeSingerVersionKey)
@@ -3593,18 +3599,12 @@
             renderChordChart();
             window.scrollTo({ top: savedWindowScroll, behavior: 'instant' });
 
-            showNotification(inCatalog && !isModeratorSession
-                ? `Tono guardado en esta pauta; el catálogo solo lo modifica el moderador.`
-                : `💾 Tono guardado para ${activeSong.singer || 'esta versión'}.`);
+            showNotification(`💾 Tono guardado para ${activeSong.singer || 'esta versión'}.`);
             syncUploadToCloud(true);
         }
 
         async function duplicateForAnotherSinger() {
             if (!activeSong) return;
-            if (!isModeratorSession) {
-                showNotification('Solo el moderador puede editar las versiones del catálogo.');
-                return;
-            }
             const res = await appDoublePrompt(
                 'Clonar para otro Vocalista',
                 'Nombre del nuevo vocalista:',
@@ -3687,7 +3687,7 @@
                 String(song.artist || '').trim().toLowerCase() === artist.toLowerCase()
             );
             if (duplicate && !isModeratorSession) {
-                showNotification('Ya existe una canción con ese título y artista; pide al moderador que agregue otra versión.');
+                showNotification('Ya existe una canción con ese título y artista.');
                 return;
             }
 
@@ -3841,8 +3841,8 @@
 
         function openQuickLyricsEditor() {
             if (!activeSong) return;
-            if (!isModeratorSession) {
-                showNotification('Solo el moderador puede editar canciones del catálogo.');
+            if (!firebaseAuthReady || !firebaseAuth.currentUser) {
+                showNotification(getFirebaseAccessErrorMessage());
                 return;
             }
             document.getElementById('quick-lyrics-song-title').innerText = `Editando: ${activeSong.title}`;
@@ -3914,8 +3914,8 @@
 
         function saveQuickLyrics() {
             if (!activeSong) return;
-            if (!isModeratorSession) {
-                showNotification('Solo el moderador puede editar canciones del catálogo.');
+            if (!firebaseAuthReady || !firebaseAuth.currentUser) {
+                showNotification(getFirebaseAccessErrorMessage());
                 return;
             }
             const savedWindowScroll = window.scrollY; 
