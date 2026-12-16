@@ -3873,13 +3873,13 @@
             );
             populatedSections.forEach(section => {
                 const sectionCard = document.createElement('section');
-                sectionCard.className = 'mb-2 flex items-start gap-2 rounded-lg border border-slate-700 bg-slate-950/60 p-2 last:mb-0';
+                sectionCard.className = 'mb-2 rounded-lg border border-slate-700 bg-slate-950/60 p-2 last:mb-0';
                 const heading = document.createElement('h3');
-                heading.className = 'w-16 shrink-0 pt-1 text-[10px] font-black uppercase leading-tight tracking-wide text-amber-300 sm:w-20';
+                heading.className = 'mb-1 w-fit text-[10px] font-black uppercase leading-tight tracking-wide text-amber-300';
                 heading.textContent = section.name;
                 sectionCard.appendChild(heading);
                 const sectionContent = document.createElement('div');
-                sectionContent.className = 'min-w-0 flex-1';
+                sectionContent.className = 'min-w-0 w-full';
                 if (section.rows.length) {
                     const chordRows = document.createElement('div');
                     chordRows.className = 'flex flex-col gap-1';
