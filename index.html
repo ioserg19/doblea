@@ -69,7 +69,7 @@
         }
         .builder-chord-popup {
             position: fixed;
-            z-index: 30;
+            z-index: 60;
             top: calc(100% + 0.35rem);
             left: 0;
             display: grid;
@@ -81,6 +81,16 @@
             border-radius: 0.75rem;
             background: #0f172a;
             box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+        }
+        .builder-harmonic-sticky {
+            position: sticky;
+            top: calc(5.25rem + env(safe-area-inset-top));
+            z-index: 30;
+        }
+        .quick-edit-harmonic-sticky {
+            position: sticky;
+            top: 0;
+            z-index: 30;
         }
         .builder-chord-popup button {
             min-height: 2rem;
@@ -620,7 +630,7 @@
 
                     <div id="new-composer-content" class="pt-2">
                         <div id="new-composer-structure-panel" role="tabpanel" aria-labelledby="new-composer-tab-structure" class="mt-2 space-y-2">
-                            <div class="rounded-2xl border border-slate-700 bg-slate-800/70 p-2">
+                            <div class="builder-harmonic-sticky rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-xl">
                                 <label class="mb-1 block text-xs font-bold text-amber-300">Tono base y círculo armónico · <span id="new-song-tone-badge" class="font-mono">G</span></label>
                                 <div id="new-song-harmonic-chips" class="builder-harmonic-grid py-1"></div>
                                 <p class="mt-1 text-[10px] text-slate-400">Toca para agregar; mantén presionado para variantes.</p>
@@ -811,7 +821,7 @@
 
             <div id="quick-lyrics-sections-panel" role="tabpanel" aria-labelledby="quick-lyrics-tab-sections" class="space-y-2">
                 <p class="text-[11px] text-slate-400">Elige acordes del círculo para agregarlos a una fila. Usa <strong class="text-amber-300">//</strong> como marcador entre acordes y pulsa Enter para crear otra fila.</p>
-                <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-2">
+                <div class="quick-edit-harmonic-sticky rounded-xl border border-slate-800 bg-slate-950 p-2 shadow-xl">
                     <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">Círculo armónico · agrega notas a la fila activa</div>
                     <div id="quick-lyrics-section-harmonic-chips" class="builder-harmonic-grid py-1"></div>
                 </div>
@@ -1846,12 +1856,15 @@
             openChordVariantPopup = popup;
         }
 
+        let activeSongBuilderSectionId = null;
+        let activeSongBuilderRowIndex = 0;
+
         function addSongBuilderSection(name, rerender = true) {
             const sectionName = name || document.getElementById('new-section-type')?.value || 'Verso 1';
             const section = {
                 id: `builder-section-${Date.now()}-${++songBuilderSectionCounter}`,
                 name: sectionName,
-                chords: [],
+                chordRows: [[]],
                 lyric: ''
             };
             songBuilderSections.push(section);
@@ -1862,28 +1875,79 @@
                 setActiveBuilderSection(item.id);
             } else if (!activeSongBuilderSectionId) {
                 activeSongBuilderSectionId = section.id;
+                activeSongBuilderRowIndex = 0;
             }
             return section;
         }
 
-        let activeSongBuilderSectionId = null;
-
         function setActiveBuilderSection(sectionId) {
             activeSongBuilderSectionId = sectionId;
+            const section = songBuilderSections.find(item => item.id === sectionId);
+            activeSongBuilderRowIndex = section ? Math.max(0, section.chordRows.length - 1) : 0;
             document.querySelectorAll('.song-builder-section').forEach(section => {
                 section.classList.toggle('builder-section-chosen', section.dataset.sectionId === sectionId);
+            });
+            document.querySelectorAll('.builder-chord-list').forEach(row => {
+                const active = row.dataset.sectionId === sectionId && Number(row.dataset.rowIndex) === activeSongBuilderRowIndex;
+                row.classList.toggle('border-amber-500', active);
+                row.classList.toggle('bg-amber-950/10', active);
+            });
+        }
+
+        function setActiveBuilderRow(sectionId, rowIndex) {
+            activeSongBuilderSectionId = sectionId;
+            activeSongBuilderRowIndex = rowIndex;
+            document.querySelectorAll('.song-builder-section').forEach(section => {
+                section.classList.toggle('builder-section-chosen', section.dataset.sectionId === sectionId);
+            });
+            document.querySelectorAll('.builder-chord-list').forEach(row => {
+                const active = row.dataset.sectionId === sectionId && Number(row.dataset.rowIndex) === rowIndex;
+                row.classList.toggle('border-amber-500', active);
+                row.classList.toggle('bg-amber-950/10', active);
             });
         }
 
         function addChordToActiveBuilderSection(chord, degree) {
             let section = songBuilderSections.find(item => item.id === activeSongBuilderSectionId);
             if (!section) section = addSongBuilderSection('Intro', false);
-            section.chords.push({
+            if (!Array.isArray(section.chordRows) || !section.chordRows.length) section.chordRows = [[]];
+            if (!section.chordRows[activeSongBuilderRowIndex]) section.chordRows[activeSongBuilderRowIndex] = [];
+            section.chordRows[activeSongBuilderRowIndex].push({
                 id: `builder-chord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                 chord,
                 degree: degree || ''
             });
-            setActiveBuilderSection(section.id);
+            renderSongBuilderSections();
+        }
+
+        function addBuilderRepeatMarker(sectionId, rowIndex) {
+            const section = songBuilderSections.find(item => item.id === sectionId);
+            const row = section && section.chordRows[rowIndex];
+            if (!row || !row.some(item => item.type !== 'repeat') || (row[row.length - 1] && row[row.length - 1].type === 'repeat')) return;
+            row.push({ id: `builder-repeat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, type: 'repeat' });
+            setActiveBuilderRow(sectionId, rowIndex);
+            renderSongBuilderSections();
+        }
+
+        function addBuilderChordRow(sectionId, rowIndex) {
+            const section = songBuilderSections.find(item => item.id === sectionId);
+            if (!section) return;
+            const insertAt = Math.max(0, Math.min(rowIndex + 1, section.chordRows.length));
+            section.chordRows.splice(insertAt, 0, []);
+            activeSongBuilderSectionId = sectionId;
+            activeSongBuilderRowIndex = insertAt;
+            renderSongBuilderSections();
+            const row = document.querySelector(`.builder-chord-list[data-section-id="${sectionId}"][data-row-index="${insertAt}"]`);
+            if (row) row.focus();
+        }
+
+        function removeBuilderChordRow(sectionId, rowIndex) {
+            const section = songBuilderSections.find(item => item.id === sectionId);
+            if (!section) return;
+            if (section.chordRows.length === 1) section.chordRows[0] = [];
+            else section.chordRows.splice(rowIndex, 1);
+            activeSongBuilderSectionId = sectionId;
+            activeSongBuilderRowIndex = Math.max(0, Math.min(rowIndex - 1, section.chordRows.length - 1));
             renderSongBuilderSections();
         }
 
@@ -1891,6 +1955,7 @@
             songBuilderSections = songBuilderSections.filter(section => section.id !== sectionId);
             if (activeSongBuilderSectionId === sectionId) {
                 activeSongBuilderSectionId = songBuilderSections.length ? songBuilderSections[0].id : null;
+                activeSongBuilderRowIndex = 0;
             }
             renderSongBuilderSections();
         }
@@ -1898,7 +1963,7 @@
         function removeBuilderChord(sectionId, chordId) {
             const section = songBuilderSections.find(item => item.id === sectionId);
             if (!section) return;
-            section.chords = section.chords.filter(item => item.id !== chordId);
+            section.chordRows = section.chordRows.map(row => row.filter(item => item.id !== chordId));
             renderSongBuilderSections();
         }
 
@@ -1914,6 +1979,7 @@
             }
 
             songBuilderSections.forEach((section, index) => {
+                if (!Array.isArray(section.chordRows) || !section.chordRows.length) section.chordRows = [[]];
                 const card = document.createElement('section');
                 card.className = `song-builder-section rounded-xl border border-slate-700 bg-slate-900/80 p-2 ${section.id === activeSongBuilderSectionId ? 'builder-section-chosen' : ''}`;
                 card.dataset.sectionId = section.id;
@@ -1942,36 +2008,73 @@
                 actions.append(moveLabel, deleteButton);
                 header.append(selectButton, actions);
 
-                const chordList = document.createElement('div');
-                chordList.className = 'builder-chord-list flex flex-wrap items-center gap-1 rounded-lg border border-dashed border-slate-700/80 p-1';
-                chordList.dataset.sectionId = section.id;
-                if (!section.chords.length) {
-                    const hint = document.createElement('span');
-                    hint.className = 'text-[10px] text-slate-500';
-                    hint.textContent = 'Agrega acordes desde el círculo armónico';
-                    chordList.appendChild(hint);
-                }
-                section.chords.forEach(item => {
-                    const chip = document.createElement('div');
-                    chip.className = `builder-chord-item flex items-center gap-1 rounded-lg border px-1.5 py-1 font-mono text-[11px] font-bold harmony-${getKeyAwareChordHarmonyType(item.chord, document.getElementById('new-tone').value)}`;
-                    chip.dataset.chordId = item.id;
-                    chip.title = 'Arrastra para reordenar o mover a otra sección';
-                    if (item.degree) {
-                        const degree = document.createElement('span');
-                        degree.className = 'text-[9px] opacity-70';
-                        degree.textContent = item.degree;
-                        chip.appendChild(degree);
+                const rows = document.createElement('div');
+                rows.className = 'space-y-1';
+                section.chordRows.forEach((chords, rowIndex) => {
+                    const chordList = document.createElement('div');
+                    const active = section.id === activeSongBuilderSectionId && rowIndex === activeSongBuilderRowIndex;
+                    chordList.className = `builder-chord-list flex min-h-11 flex-wrap items-center gap-1 rounded-lg border border-dashed p-1 outline-none focus:border-amber-500 ${active ? 'border-amber-500 bg-amber-950/10' : 'border-slate-700/80'}`;
+                    chordList.dataset.sectionId = section.id;
+                    chordList.dataset.rowIndex = String(rowIndex);
+                    chordList.tabIndex = 0;
+                    chordList.setAttribute('aria-label', `Fila ${rowIndex + 1} de ${section.name}. Pulsa Enter para crear otra fila.`);
+                    chordList.addEventListener('focus', () => setActiveBuilderRow(section.id, rowIndex));
+                    chordList.addEventListener('click', event => {
+                        if (!event.target.closest('button')) setActiveBuilderRow(section.id, rowIndex);
+                    });
+                    chordList.addEventListener('keydown', event => {
+                        if (event.key === 'Enter' && event.target === chordList) {
+                            event.preventDefault();
+                            addBuilderChordRow(section.id, rowIndex);
+                        }
+                    });
+                    if (!chords.length) {
+                        const hint = document.createElement('span');
+                        hint.className = 'px-1 text-[10px] text-slate-500';
+                        hint.textContent = 'Agrega acordes desde el círculo armónico';
+                        chordList.appendChild(hint);
                     }
-                    const chordText = document.createElement('span');
-                    chordText.textContent = `[${formatChordForDisplay(item.chord, isFlatNotationTone(document.getElementById('new-tone').value))}]`;
-                    const remove = document.createElement('button');
-                    remove.type = 'button';
-                    remove.className = 'ml-1 text-[10px] opacity-70 hover:opacity-100';
-                    remove.setAttribute('aria-label', `Quitar acorde ${item.chord}`);
-                    remove.textContent = '×';
-                    remove.addEventListener('click', () => removeBuilderChord(section.id, item.id));
-                    chip.append(chordText, remove);
-                    chordList.appendChild(chip);
+                    chords.forEach(item => {
+                        const chip = document.createElement('div');
+                        chip.dataset.chordId = item.id;
+                        chip.title = 'Arrastra para reordenar esta nota';
+                        if (item.type === 'repeat') {
+                            chip.className = 'builder-chord-item flex items-center gap-1 rounded-lg border border-amber-500/60 bg-amber-500/10 px-2 py-1 font-mono text-[11px] font-black text-amber-300';
+                            chip.textContent = '//';
+                        } else {
+                            chip.className = `builder-chord-item flex items-center gap-1 rounded-lg border px-1.5 py-1 font-mono text-[11px] font-bold harmony-${getKeyAwareChordHarmonyType(item.chord, document.getElementById('new-tone').value)}`;
+                            if (item.degree) {
+                                const degree = document.createElement('span');
+                                degree.className = 'text-[9px] opacity-70';
+                                degree.textContent = item.degree;
+                                chip.appendChild(degree);
+                            }
+                            const chordText = document.createElement('span');
+                            chordText.textContent = `[${formatChordForDisplay(item.chord, isFlatNotationTone(document.getElementById('new-tone').value))}]`;
+                            chip.appendChild(chordText);
+                        }
+                        const remove = document.createElement('button');
+                        remove.type = 'button';
+                        remove.className = 'ml-1 text-[10px] opacity-70 hover:opacity-100';
+                        remove.setAttribute('aria-label', item.type === 'repeat' ? 'Quitar marcador //' : `Quitar acorde ${item.chord}`);
+                        remove.textContent = '×';
+                        remove.addEventListener('click', () => removeBuilderChord(section.id, item.id));
+                        chip.appendChild(remove);
+                        chordList.appendChild(chip);
+                    });
+                    const repeat = document.createElement('button');
+                    repeat.type = 'button';
+                    repeat.className = 'rounded-md px-2 py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-500/10';
+                    repeat.textContent = '+ //';
+                    repeat.addEventListener('click', () => addBuilderRepeatMarker(section.id, rowIndex));
+                    const removeRow = document.createElement('button');
+                    removeRow.type = 'button';
+                    removeRow.className = 'ml-auto rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-red-500/10 hover:text-red-300';
+                    removeRow.textContent = '×';
+                    removeRow.setAttribute('aria-label', `Eliminar fila ${rowIndex + 1}`);
+                    removeRow.addEventListener('click', () => removeBuilderChordRow(section.id, rowIndex));
+                    chordList.append(repeat, removeRow);
+                    rows.appendChild(chordList);
                 });
 
                 const lyric = document.createElement('textarea');
@@ -1981,7 +2084,12 @@
                 lyric.className = 'mt-1 w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none';
                 lyric.setAttribute('aria-label', `Letra o indicación para ${section.name}`);
                 lyric.addEventListener('input', () => { section.lyric = lyric.value; });
-                card.append(header, chordList, lyric);
+                const addRow = document.createElement('button');
+                addRow.type = 'button';
+                addRow.className = 'mt-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:bg-slate-700';
+                addRow.textContent = '＋ Fila de acordes';
+                addRow.addEventListener('click', () => addBuilderChordRow(section.id, section.chordRows.length - 1));
+                card.append(header, rows, addRow, lyric);
                 container.appendChild(card);
             });
 
@@ -2015,11 +2123,15 @@
                             const target = songBuilderSections.find(item => item.id === event.to.dataset.sectionId);
                             const chordId = event.item.dataset.chordId;
                             if (!source || !target) return;
-                            const oldIndex = source.chords.findIndex(item => item.id === chordId);
+                            const sourceRow = source.chordRows[Number(event.from.dataset.rowIndex)];
+                            const targetRow = target.chordRows[Number(event.to.dataset.rowIndex)];
+                            const oldIndex = sourceRow.findIndex(item => item.id === chordId);
                             if (oldIndex < 0) return;
-                            const [moved] = source.chords.splice(oldIndex, 1);
-                            target.chords.splice(Math.max(0, Math.min(event.newIndex, target.chords.length)), 0, moved);
+                            const [moved] = sourceRow.splice(oldIndex, 1);
+                            const newIndex = Number.isInteger(event.newDraggableIndex) ? event.newDraggableIndex : event.newIndex;
+                            targetRow.splice(Math.max(0, Math.min(newIndex, targetRow.length)), 0, moved);
                             activeSongBuilderSectionId = target.id;
+                            activeSongBuilderRowIndex = Number(event.to.dataset.rowIndex);
                             renderSongBuilderSections();
                         }
                     }));
@@ -2031,9 +2143,13 @@
             const output = [];
             songBuilderSections.forEach(section => {
                 const lyric = String(section.lyric || '').trim();
-                if (!section.chords.length && !lyric) return;
+                const chordRows = section.chordRows || [];
+                if (!chordRows.some(row => row.length) && !lyric) return;
                 output.push(`[${section.name}]`);
-                if (section.chords.length) output.push(section.chords.map(item => `[${item.chord}]`).join(' '));
+                chordRows.forEach(row => {
+                    if (!row.length) return;
+                    output.push(row.map(item => item.type === 'repeat' ? '//' : `[${item.chord}]`).join(' '));
+                });
                 if (lyric) output.push(lyric);
             });
             return output.join('\n');
@@ -4862,6 +4978,7 @@
             songBuilderSections = [];
             songBuilderInitialized = false;
             activeSongBuilderSectionId = null;
+            activeSongBuilderRowIndex = 0;
             songBuilderMode = 'structure';
             newSongToneMode = 'major';
             setNewSongComposerMode('structure');
