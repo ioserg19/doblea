@@ -21,6 +21,11 @@
             margin-right: 0.12rem;
             line-height: 1;
         }
+        .chord-block-tile {
+            width: 3rem;
+            height: 3rem;
+            flex: 0 0 3rem;
+        }
         .chord-text {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-weight: 700;
@@ -3802,14 +3807,14 @@
 
         function createChordBlockTile(chord, currentTone) {
             const card = document.createElement('div');
-            card.className = 'flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-center shadow-sm';
+            card.className = 'chord-block-tile flex flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-center shadow-sm';
             const transposedChord = transposeChord(chord, transposeSteps);
             card.classList.add(`harmony-${getKeyAwareChordHarmonyType(transposedChord, currentTone)}`);
             const degree = document.createElement('span');
             degree.className = 'text-[9px] font-bold leading-none opacity-75';
             degree.textContent = `[${getRelativeChordDegree(transposedChord, currentTone) || '?'}]`;
             const name = document.createElement('span');
-            name.className = 'max-w-full whitespace-nowrap font-mono text-[11px] font-black leading-none';
+            name.className = 'max-w-full whitespace-nowrap font-mono text-[10px] font-black leading-none';
             name.textContent = formatChordForDisplay(transposedChord);
             card.append(degree, name);
             return card;
@@ -3830,28 +3835,30 @@
                 const trimmed = line.trim();
                 const sectionMatch = trimmed.match(new RegExp(`^\\[(${SECTION_KEYWORDS})(.*?)\\]$`, 'i'));
                 if (sectionMatch) {
-                    current = { name: trimmed.slice(1, -1), chords: [], lyrics: [] };
+                    current = { name: trimmed.slice(1, -1), rows: [], lyrics: [] };
                     sections.push(current);
                     return;
                 }
                 if (!current) {
-                    current = { name: 'Acordes', chords: [], lyrics: [] };
+                    current = { name: 'Acordes', rows: [], lyrics: [] };
                     sections.push(current);
                 }
                 const tokens = Array.from(line.matchAll(/\[(.*?)\]|(^|\s)\/\/(?=\s|$)/g));
+                const chordRow = [];
                 tokens.forEach(match => {
                     if (match[1] && isChordToken(match[1])) {
-                        current.chords.push({ type: 'chord', chord: match[1] });
+                        chordRow.push({ type: 'chord', chord: match[1] });
                     } else if (!match[1]) {
-                        current.chords.push({ type: 'repeat' });
+                        chordRow.push({ type: 'repeat' });
                     }
                 });
+                if (chordRow.length) current.rows.push(chordRow);
                 const withoutRepeatMarkers = line.replace(/(^|\s)\/\/(?=\s|$)/g, '$1');
                 const text = withoutRepeatMarkers.replace(/\[(.*?)\]/g, (tag, value) => isChordToken(value) ? '' : tag).trim();
                 if (text) current.lyrics.push(text);
             });
 
-            const populatedSections = sections.filter(section => section.chords.length || section.lyrics.length);
+            const populatedSections = sections.filter(section => section.rows.length || section.lyrics.length);
             if (!populatedSections.length) {
                 const emptyMessage = document.createElement('p');
                 emptyMessage.className = 'py-6 text-center text-slate-500';
@@ -3873,15 +3880,20 @@
                 sectionCard.appendChild(heading);
                 const sectionContent = document.createElement('div');
                 sectionContent.className = 'min-w-0 flex-1';
-                if (section.chords.length) {
-                    const chordGrid = document.createElement('div');
-                    chordGrid.className = 'flex flex-wrap gap-1';
-                    section.chords.forEach(entry => {
-                        chordGrid.appendChild(entry.type === 'repeat'
-                            ? createChordRepeatMarker()
-                            : createChordBlockTile(entry.chord, currentTone));
+                if (section.rows.length) {
+                    const chordRows = document.createElement('div');
+                    chordRows.className = 'flex flex-col gap-1';
+                    section.rows.forEach(row => {
+                        const chordRow = document.createElement('div');
+                        chordRow.className = 'flex flex-wrap gap-1';
+                        row.forEach(entry => {
+                            chordRow.appendChild(entry.type === 'repeat'
+                                ? createChordRepeatMarker()
+                                : createChordBlockTile(entry.chord, currentTone));
+                        });
+                        chordRows.appendChild(chordRow);
                     });
-                    sectionContent.appendChild(chordGrid);
+                    sectionContent.appendChild(chordRows);
                 }
                 if (section.lyrics.length) {
                     const lyric = document.createElement('p');
