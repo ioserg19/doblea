@@ -467,7 +467,7 @@
                     <button type="button" id="viewer-mode-lyrics" onclick="setViewerChartMode('lyrics')" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-800 text-slate-300">Vista Letra</button>
                     <button type="button" id="viewer-mode-blocks" onclick="setViewerChartMode('blocks')" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-800 text-slate-300">Vista Bloques</button>
                 </div>
-                <div id="chord-chart-container" class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 md:p-5 shadow-inner overflow-x-auto min-h-[300px]"></div>
+                <div id="chord-chart-container" class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 md:p-4 shadow-inner overflow-x-auto min-h-[120px]"></div>
 
                 <!-- Barra de navegación inferior en vivo con títulos abreviados y seguros -->
                 <div id="stage-nav-bar" class="hidden sticky bottom-16 z-40 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 p-2.5 rounded-2xl shadow-2xl flex items-center justify-between gap-2 max-w-full overflow-hidden">
@@ -769,6 +769,12 @@
                 </div>
             </div>
            
+            <div class="grid grid-cols-2 gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1" role="tablist" aria-label="Forma de editar la canción">
+                <button type="button" id="quick-lyrics-tab-text" onclick="setQuickLyricsEditMode('text')" role="tab" aria-controls="quick-lyrics-text-panel" aria-selected="true" class="rounded-lg bg-slate-700 px-2 py-2 text-xs font-bold text-white">Texto completo</button>
+                <button type="button" id="quick-lyrics-tab-sections" onclick="setQuickLyricsEditMode('sections')" role="tab" aria-controls="quick-lyrics-sections-panel" aria-selected="false" class="rounded-lg px-2 py-2 text-xs font-semibold text-slate-400">Editar por secciones</button>
+            </div>
+
+            <div id="quick-lyrics-text-panel" role="tabpanel" aria-labelledby="quick-lyrics-tab-text" class="space-y-3">
             <div class="px-3 py-1.5 bg-slate-950/90 border border-slate-800 rounded-xl flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
                 <div class="flex items-center gap-1.5 shrink-0">
                     <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Círculo:</span>
@@ -799,6 +805,18 @@
 
             <div class="flex flex-col">
                 <textarea id="quick-lyrics-textarea" rows="10" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs md:text-sm text-slate-100 focus:outline-none focus:border-amber-500 leading-snug" placeholder="Letra con acordes entre corchetes..."></textarea>
+            </div>
+            </div>
+
+            <div id="quick-lyrics-sections-panel" role="tabpanel" aria-labelledby="quick-lyrics-tab-sections" class="hidden space-y-2">
+                <p class="text-[11px] text-slate-400">Edita los acordes y la letra dentro de cada sección. El formato con corchetes se conserva al guardar.</p>
+                <div class="flex items-center gap-2">
+                    <select id="quick-lyrics-new-section-type" class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white">
+                        <option>Intro</option><option>Verso 1</option><option>Pre-Coro</option><option>Coro</option><option>Puente</option><option>Outro</option><option>Solo</option><option>Interludio</option>
+                    </select>
+                    <button type="button" onclick="addQuickLyricsSection()" class="shrink-0 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950">＋ Agregar sección</button>
+                </div>
+                <div id="quick-lyrics-section-list" class="space-y-2"></div>
             </div>
         </div>
 
@@ -2044,6 +2062,8 @@
         let newSongToneMode = 'major';
         let quickEditToneMode = 'major';
         let quickEditPreviewTone = null;
+        let quickLyricsEditMode = 'text';
+        let quickLyricsSectionDrafts = [];
 
         function updateToneUI(prefix, mode, rootVal) {
             const btnPrefix = prefix === 'quick-edit' ? 'quick' : prefix;
@@ -2104,11 +2124,19 @@
             const fullTone = updateToneUI('quick-edit', quickEditToneMode, rootVal);
             const lyricsInput = document.getElementById('quick-lyrics-textarea');
             if (quickEditPreviewTone && quickEditPreviewTone !== fullTone && lyricsInput) {
-                lyricsInput.value = transposeLyricsText(
-                    lyricsInput.value,
+                const lyricsToTranspose = quickLyricsEditMode === 'sections'
+                    ? compileQuickLyricsSections()
+                    : lyricsInput.value;
+                const transposedLyrics = transposeLyricsText(
+                    lyricsToTranspose,
                     quickEditPreviewTone,
                     fullTone
                 );
+                lyricsInput.value = transposedLyrics;
+                if (quickLyricsEditMode === 'sections') {
+                    quickLyricsSectionDrafts = parseQuickLyricsSections(transposedLyrics);
+                    renderQuickLyricsSections();
+                }
             }
             quickEditPreviewTone = fullTone;
             const quickModalTone = document.getElementById('quick-modal-tone-select');
@@ -2121,6 +2149,143 @@
         function setQuickEditMode(mode) {
             quickEditToneMode = mode;
             syncQuickEditTone();
+        }
+
+        function parseQuickLyricsSections(lyrics) {
+            const sections = [];
+            let current = null;
+            const preamble = [];
+            String(lyrics || '').split('\n').forEach(line => {
+                const match = line.trim().match(/^\[([^\]]+)\]$/);
+                if (match && !isChordToken(match[1])) {
+                    if (!current && preamble.length) {
+                        sections.push({ name: '', hasHeader: false, content: preamble.join('\n').trim() });
+                        preamble.length = 0;
+                    }
+                    current = { name: match[1].trim(), hasHeader: true, lines: [] };
+                    sections.push(current);
+                } else if (current) {
+                    current.lines.push(line);
+                } else {
+                    preamble.push(line);
+                }
+            });
+
+            if (!sections.length) {
+                return [{ name: '', hasHeader: false, content: String(lyrics || '') }];
+            }
+            if (preamble.length) {
+                sections.unshift({ name: '', hasHeader: false, content: preamble.join('\n').trim() });
+            }
+            return sections.map(section => ({
+                name: section.name,
+                hasHeader: section.hasHeader,
+                content: section.content === undefined ? section.lines.join('\n').trim() : section.content
+            }));
+        }
+
+        function compileQuickLyricsSections() {
+            return quickLyricsSectionDrafts.map(section => {
+                const name = String(section.name || '').trim().replace(/[\[\]]/g, '');
+                const content = String(section.content || '');
+                const header = section.hasHeader || name ? `[${name || 'Sección'}]` : '';
+                return [header, content.trim() ? content : ''].filter(Boolean).join('\n');
+            }).filter(Boolean).join('\n\n');
+        }
+
+        function renderQuickLyricsSections() {
+            const list = document.getElementById('quick-lyrics-section-list');
+            if (!list) return;
+            list.replaceChildren();
+
+            quickLyricsSectionDrafts.forEach((section, index) => {
+                const card = document.createElement('section');
+                card.className = 'space-y-2 rounded-xl border border-slate-700 bg-slate-950/70 p-2.5';
+
+                const header = document.createElement('div');
+                header.className = 'flex items-center gap-2';
+                const titleField = document.createElement('div');
+                titleField.className = 'min-w-0 flex-1';
+                const label = document.createElement('label');
+                label.className = 'mb-1 block text-[10px] font-semibold text-slate-400';
+                label.textContent = section.hasHeader ? 'Nombre de sección' : 'Contenido inicial (sin encabezado)';
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = section.name;
+                input.placeholder = 'Ej. Coro';
+                input.setAttribute('aria-label', `Nombre de sección ${index + 1}`);
+                input.className = 'w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-white focus:border-amber-500 focus:outline-none';
+                input.addEventListener('input', () => {
+                    section.name = input.value;
+                    if (input.value.trim()) section.hasHeader = true;
+                });
+                titleField.append(label, input);
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'shrink-0 rounded-lg border border-red-900/60 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-950/60';
+                remove.textContent = 'Eliminar';
+                remove.setAttribute('aria-label', `Eliminar sección ${section.name || index + 1}`);
+                remove.addEventListener('click', () => {
+                    quickLyricsSectionDrafts.splice(index, 1);
+                    renderQuickLyricsSections();
+                });
+                header.append(titleField, remove);
+
+                const textarea = document.createElement('textarea');
+                textarea.rows = 4;
+                textarea.value = section.content;
+                textarea.placeholder = 'Escribe acordes entre corchetes y la letra de esta sección...';
+                textarea.setAttribute('aria-label', `Letra y acordes de ${section.name || 'contenido inicial'}`);
+                textarea.className = 'w-full resize-y rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs leading-relaxed text-slate-100 focus:border-amber-500 focus:outline-none';
+                textarea.addEventListener('input', () => {
+                    section.content = textarea.value;
+                });
+                card.append(header, textarea);
+                list.appendChild(card);
+            });
+        }
+
+        function setQuickLyricsEditMode(mode) {
+            const nextMode = mode === 'sections' ? 'sections' : 'text';
+            const textarea = document.getElementById('quick-lyrics-textarea');
+            if (nextMode !== quickLyricsEditMode && textarea) {
+                if (nextMode === 'sections') {
+                    quickLyricsSectionDrafts = parseQuickLyricsSections(textarea.value);
+                } else {
+                    textarea.value = compileQuickLyricsSections();
+                }
+            }
+            quickLyricsEditMode = nextMode;
+
+            const textPanel = document.getElementById('quick-lyrics-text-panel');
+            const sectionsPanel = document.getElementById('quick-lyrics-sections-panel');
+            const textTab = document.getElementById('quick-lyrics-tab-text');
+            const sectionsTab = document.getElementById('quick-lyrics-tab-sections');
+            if (textPanel) textPanel.classList.toggle('hidden', nextMode !== 'text');
+            if (sectionsPanel) sectionsPanel.classList.toggle('hidden', nextMode !== 'sections');
+            if (textTab) {
+                textTab.setAttribute('aria-selected', String(nextMode === 'text'));
+                textTab.className = nextMode === 'text'
+                    ? 'rounded-lg bg-slate-700 px-2 py-2 text-xs font-bold text-white'
+                    : 'rounded-lg px-2 py-2 text-xs font-semibold text-slate-400';
+            }
+            if (sectionsTab) {
+                sectionsTab.setAttribute('aria-selected', String(nextMode === 'sections'));
+                sectionsTab.className = nextMode === 'sections'
+                    ? 'rounded-lg bg-slate-700 px-2 py-2 text-xs font-bold text-white'
+                    : 'rounded-lg px-2 py-2 text-xs font-semibold text-slate-400';
+            }
+            if (nextMode === 'sections') renderQuickLyricsSections();
+        }
+
+        function addQuickLyricsSection() {
+            const sectionType = document.getElementById('quick-lyrics-new-section-type');
+            if (!sectionType) return;
+            quickLyricsSectionDrafts.push({ name: sectionType.value, hasHeader: true, content: '' });
+            renderQuickLyricsSections();
+            const list = document.getElementById('quick-lyrics-section-list');
+            if (list) list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
 
         function parseToneIntoRootAndMode(tone) {
@@ -3254,36 +3419,39 @@
             const currentTone = transposeChord(activeSong.currentToneInSession || activeSong.tone || 'C', transposeSteps);
             populatedSections.forEach(section => {
                 const sectionCard = document.createElement('section');
-                sectionCard.className = 'mb-4 rounded-xl border border-slate-700 bg-slate-950/60 p-3';
+                sectionCard.className = 'mb-2 flex items-start gap-2 rounded-lg border border-slate-700 bg-slate-950/60 p-2 last:mb-0';
                 const heading = document.createElement('h3');
-                heading.className = 'mb-3 text-xs font-black uppercase tracking-wider text-amber-300';
+                heading.className = 'w-16 shrink-0 pt-1 text-[10px] font-black uppercase leading-tight tracking-wide text-amber-300 sm:w-20';
                 heading.textContent = section.name;
                 sectionCard.appendChild(heading);
+                const sectionContent = document.createElement('div');
+                sectionContent.className = 'min-w-0 flex-1';
                 if (section.chords.length) {
                     const chordGrid = document.createElement('div');
-                    chordGrid.className = 'grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4';
+                    chordGrid.className = 'flex flex-wrap gap-1';
                     section.chords.forEach(rawChord => {
                         const chord = transposeChord(rawChord, transposeSteps);
                         const type = getKeyAwareChordHarmonyType(chord, currentTone);
                         const card = document.createElement('div');
-                        card.className = `harmony-${type} flex min-h-20 flex-col items-center justify-center rounded-xl border p-2 text-center shadow-sm`;
+                        card.className = `harmony-${type} flex items-center gap-1 rounded-md border px-1.5 py-1`;
                         const degree = document.createElement('span');
-                        degree.className = 'text-xs font-bold opacity-80';
+                        degree.className = 'text-[9px] font-bold leading-none opacity-75';
                         degree.textContent = `[${getRelativeChordDegree(chord, currentTone) || '?'}]`;
                         const name = document.createElement('span');
-                        name.className = 'font-mono text-lg font-black';
+                        name.className = 'font-mono text-xs font-black leading-none';
                         name.textContent = formatChordForDisplay(chord);
                         card.append(degree, name);
                         chordGrid.appendChild(card);
                     });
-                    sectionCard.appendChild(chordGrid);
+                    sectionContent.appendChild(chordGrid);
                 }
                 if (section.lyrics.length) {
                     const lyric = document.createElement('p');
-                    lyric.className = 'mt-3 whitespace-pre-wrap text-sm text-slate-300';
+                    lyric.className = 'mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-300';
                     lyric.textContent = section.lyrics.join(' ');
-                    sectionCard.appendChild(lyric);
+                    sectionContent.appendChild(lyric);
                 }
+                sectionCard.appendChild(sectionContent);
                 container.appendChild(sectionCard);
             });
         }
@@ -4501,6 +4669,9 @@
             document.getElementById('quick-edit-bpm').value = activeSong.bpm || '';
             document.getElementById('quick-edit-notes').value = activeSong.notes || '';
             document.getElementById('quick-lyrics-textarea').value = activeSong.lyrics || '';
+            quickLyricsEditMode = 'text';
+            quickLyricsSectionDrafts = [];
+            setQuickLyricsEditMode('text');
 
             const editYtUrl = document.getElementById('edit-youtube-url');
             const editYtTitle = document.getElementById('edit-youtube-title');
@@ -4569,7 +4740,9 @@
             const newRhythm = document.getElementById('quick-edit-rhythm').value.trim();
             const newBpm = document.getElementById('quick-edit-bpm').value.trim();
             const newNotes = document.getElementById('quick-edit-notes').value.trim();
-            let updatedLyrics = document.getElementById('quick-lyrics-textarea').value;
+            let updatedLyrics = quickLyricsEditMode === 'sections'
+                ? compileQuickLyricsSections()
+                : document.getElementById('quick-lyrics-textarea').value;
 
             const editYtUrl = document.getElementById('edit-youtube-url');
             const editYtTitle = document.getElementById('edit-youtube-title');
