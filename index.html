@@ -797,6 +797,7 @@
                     <button type="button" onclick="insertChordAtCursor('[Coro]\n', 'quick-lyrics-textarea')" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-semibold text-[11px] shrink-0">[Coro]</button>
                     <button type="button" onclick="insertChordAtCursor('[Verso]\n', 'quick-lyrics-textarea')" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-semibold text-[11px] shrink-0">[Verso]</button>
                     <button type="button" onclick="insertChordAtCursor('[Solo]\n', 'quick-lyrics-textarea')" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-semibold text-[11px] shrink-0">[Solo]</button>
+                    <button type="button" onclick="insertRepeatMarkerAtCursor(document.getElementById('quick-lyrics-textarea'))" class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-semibold text-[11px] shrink-0">↻ // Repetir</button>
                 </div>
                 <button type="button" onclick="autoFormatTabsToBrackets('quick-lyrics-textarea')" class="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-lg font-bold flex items-center gap-1 shrink-0 transition active:scale-95">
                     <span class="app-icon w-4 h-4" style="--icon: url('./assets/icons/wand-sparkles.svg')" aria-hidden="true"></span> Auto-formato
@@ -804,12 +805,16 @@
             </div>
 
             <div class="flex flex-col">
-                <textarea id="quick-lyrics-textarea" rows="10" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs md:text-sm text-slate-100 focus:outline-none focus:border-amber-500 leading-snug" placeholder="Letra con acordes entre corchetes..."></textarea>
+                <textarea id="quick-lyrics-textarea" rows="10" oninput="renderQuickLyricsBlockPreview()" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs md:text-sm text-slate-100 focus:outline-none focus:border-amber-500 leading-snug" placeholder="Letra con acordes entre corchetes..."></textarea>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+                <div class="mb-2 text-[10px] font-bold uppercase tracking-wider text-amber-300">Vista previa de acordes por bloques</div>
+                <div id="quick-lyrics-chord-preview" class="flex flex-wrap gap-1.5"></div>
             </div>
             </div>
 
             <div id="quick-lyrics-sections-panel" role="tabpanel" aria-labelledby="quick-lyrics-tab-sections" class="hidden space-y-2">
-                <p class="text-[11px] text-slate-400">Edita los acordes y la letra dentro de cada sección. El formato con corchetes se conserva al guardar.</p>
+                <p class="text-[11px] text-slate-400">Edita los acordes y la letra dentro de cada sección. Usa <strong class="text-amber-300">//</strong> para marcar que se repite el acorde anterior.</p>
                 <div class="flex items-center gap-2">
                     <select id="quick-lyrics-new-section-type" class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white">
                         <option>Intro</option><option>Verso 1</option><option>Pre-Coro</option><option>Coro</option><option>Puente</option><option>Outro</option><option>Solo</option><option>Interludio</option>
@@ -1164,7 +1169,7 @@
         let viewerSource = 'library';
         let currentSetlistIndex = -1;
         let currentFontScale = 100;
-        let viewerChartMode = 'lyrics';
+        let viewerChartMode = 'blocks';
         let autoScrollInterval = null;
         let autoScrollSpeed = 2;
         let wakeLockSentinel = null;
@@ -2139,6 +2144,7 @@
                 }
             }
             quickEditPreviewTone = fullTone;
+            renderQuickLyricsBlockPreview();
             const quickModalTone = document.getElementById('quick-modal-tone-select');
             if (quickModalTone) {
                 quickModalTone.value = fullTone;
@@ -2149,6 +2155,23 @@
         function setQuickEditMode(mode) {
             quickEditToneMode = mode;
             syncQuickEditTone();
+        }
+
+        function insertRepeatMarkerAtCursor(textarea) {
+            if (!textarea) return;
+            let start = textarea.selectionStart;
+            let end = textarea.selectionEnd;
+            if (document.activeElement !== textarea && start === 0 && end === 0 && textarea.value.length) {
+                start = end = textarea.value.length;
+            }
+            const before = textarea.value.slice(0, start);
+            const after = textarea.value.slice(end);
+            const marker = `${before && !/\s$/.test(before) ? ' ' : ''}//${after && !/^\s/.test(after) ? ' ' : ''}`;
+            textarea.value = before + marker + after;
+            const cursor = before.length + marker.length;
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd = cursor;
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
         function parseQuickLyricsSections(lyrics) {
@@ -2230,7 +2253,6 @@
                     quickLyricsSectionDrafts.splice(index, 1);
                     renderQuickLyricsSections();
                 });
-                header.append(titleField, remove);
 
                 const textarea = document.createElement('textarea');
                 textarea.rows = 4;
@@ -2240,8 +2262,41 @@
                 textarea.className = 'w-full resize-y rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs leading-relaxed text-slate-100 focus:border-amber-500 focus:outline-none';
                 textarea.addEventListener('input', () => {
                     section.content = textarea.value;
+                    renderChordBlocks(preview, section.content, {
+                        tone: document.getElementById('quick-edit-tone').value || 'C',
+                        transpose: false,
+                        inline: true,
+                        hideLyrics: true
+                    });
                 });
-                card.append(header, textarea);
+
+                const repeatButton = document.createElement('button');
+                repeatButton.type = 'button';
+                repeatButton.className = 'shrink-0 rounded-lg border border-amber-700/60 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-950/50';
+                repeatButton.textContent = '// Repetir';
+                repeatButton.setAttribute('aria-label', `Insertar marcador de repetición en ${section.name || 'contenido inicial'}`);
+                repeatButton.addEventListener('click', () => insertRepeatMarkerAtCursor(textarea));
+
+                const controls = document.createElement('div');
+                controls.className = 'flex items-center gap-1.5';
+                controls.append(repeatButton, remove);
+                header.append(titleField, controls);
+
+                const previewLabel = document.createElement('div');
+                previewLabel.className = 'mb-1 text-[9px] font-bold uppercase tracking-wider text-amber-300';
+                previewLabel.textContent = 'Vista previa de acordes';
+                const preview = document.createElement('div');
+                preview.className = 'flex flex-wrap gap-1.5';
+                renderChordBlocks(preview, section.content, {
+                    tone: document.getElementById('quick-edit-tone').value || 'C',
+                    transpose: false,
+                    inline: true,
+                    hideLyrics: true
+                });
+                const previewPanel = document.createElement('div');
+                previewPanel.className = 'rounded-lg border border-slate-800 bg-slate-900/60 p-2';
+                previewPanel.append(previewLabel, preview);
+                card.append(header, textarea, previewPanel);
                 list.appendChild(card);
             });
         }
@@ -2277,6 +2332,7 @@
                     : 'rounded-lg px-2 py-2 text-xs font-semibold text-slate-400';
             }
             if (nextMode === 'sections') renderQuickLyricsSections();
+            else renderQuickLyricsBlockPreview();
         }
 
         function addQuickLyricsSection() {
@@ -3049,7 +3105,7 @@
             document.getElementById('current-tone-label').innerText = formatNoteForDisplay(versionTone);
             document.getElementById('view-tone-badge').innerText = formatNoteForDisplay(versionTone);
             startVisualMetronome(activeSong.bpm);
-            viewerChartMode = songLyricsHaveVisibleText(activeSong.lyrics) ? 'lyrics' : 'blocks';
+            viewerChartMode = 'blocks';
             renderChordChart();
         }
 
@@ -3136,7 +3192,7 @@
             }
 
             startVisualMetronome(activeSong.bpm);
-            viewerChartMode = songLyricsHaveVisibleText(activeSong.lyrics) ? 'lyrics' : 'blocks';
+            viewerChartMode = 'blocks';
             renderChordChart();
             try { stopPadMix(); } catch (e) {}
             switchTab('viewer');
@@ -3373,7 +3429,8 @@
             return String(lyrics || '').split('\n').some(line => {
                 const trimmed = line.trim();
                 if (!trimmed || new RegExp(`^\\[(${SECTION_KEYWORDS})(.*?)\\]$`, 'i').test(trimmed)) return false;
-                const withoutChords = line.replace(/\[(.*?)\]/g, (tag, value) =>
+                const withoutRepeatMarkers = line.replace(/(^|\s)\/\/(?=\s|$)/g, '$1');
+                const withoutChords = withoutRepeatMarkers.replace(/\[(.*?)\]/g, (tag, value) =>
                     isChordToken(value) ? '' : tag
                 );
                 return withoutChords.trim().length > 0;
@@ -3384,7 +3441,41 @@
             return Array.from(String(lyrics || '').matchAll(/\[(.*?)\]/g)).some(match => isChordToken(match[1]));
         }
 
-        function renderChordBlocks(container, lyrics) {
+        function createChordBlockTile(entry, currentTone, transpose) {
+            const card = document.createElement('div');
+            card.className = 'flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-center shadow-sm';
+            if (!entry.chord) {
+                card.classList.add('border-amber-500/60', 'bg-amber-500/10', 'text-amber-300');
+                card.title = 'Repetir el acorde anterior';
+                const repeatIcon = document.createElement('span');
+                repeatIcon.className = 'text-base font-black leading-none';
+                repeatIcon.textContent = '↻';
+                const repeatLabel = document.createElement('span');
+                repeatLabel.className = 'text-[8px] font-bold uppercase leading-tight';
+                repeatLabel.textContent = 'Repetir';
+                card.append(repeatIcon, repeatLabel);
+                return card;
+            }
+
+            const chord = transpose ? transposeChord(entry.chord, transposeSteps) : entry.chord;
+            card.classList.add(`harmony-${getKeyAwareChordHarmonyType(chord, currentTone)}`);
+            const degree = document.createElement('span');
+            degree.className = 'text-[9px] font-bold leading-none opacity-75';
+            degree.textContent = `[${getRelativeChordDegree(chord, currentTone) || '?'}]`;
+            const name = document.createElement('span');
+            name.className = 'max-w-full whitespace-nowrap font-mono text-[11px] font-black leading-none';
+            name.textContent = formatChordForDisplay(chord);
+            const repeat = document.createElement('span');
+            repeat.className = entry.repeats
+                ? 'text-[8px] font-black uppercase leading-none text-amber-200'
+                : 'text-[8px] leading-none opacity-0';
+            repeat.textContent = entry.repeats ? '// repetir' : '//';
+            if (entry.repeats) card.title = `Repetir ${formatChordForDisplay(chord)}`;
+            card.append(degree, name, repeat);
+            return card;
+        }
+
+        function renderChordBlocks(container, lyrics, options = {}) {
             const sections = [];
             let current = null;
             String(lyrics || '').split('\n').forEach(line => {
@@ -3399,25 +3490,57 @@
                     current = { name: 'Acordes', chords: [], lyrics: [] };
                     sections.push(current);
                 }
+                const previousInSection = current.chords.slice().reverse().find(entry => entry.chord);
                 const matches = Array.from(line.matchAll(/\[(.*?)\]/g));
+                const lineChords = [];
                 matches.forEach(match => {
-                    if (isChordToken(match[1])) current.chords.push(match[1]);
+                    if (isChordToken(match[1])) {
+                        const entry = { chord: match[1], repeats: false };
+                        current.chords.push(entry);
+                        lineChords.push({ entry, index: match.index });
+                    }
                 });
-                const text = line.replace(/\[(.*?)\]/g, (tag, value) => isChordToken(value) ? '' : tag).trim();
+                const repeatMarkers = Array.from(line.matchAll(/(^|\s)\/\/(?=\s|$)/g));
+                repeatMarkers.forEach(marker => {
+                    const previousInLine = lineChords.filter(item => item.index < marker.index).pop();
+                    const previousChord = previousInLine ? previousInLine.entry : previousInSection;
+                    if (previousChord) previousChord.repeats = true;
+                    else current.chords.push({ chord: '', repeats: true });
+                });
+                const withoutRepeatMarkers = line.replace(/(^|\s)\/\/(?=\s|$)/g, '$1');
+                const text = withoutRepeatMarkers.replace(/\[(.*?)\]/g, (tag, value) => isChordToken(value) ? '' : tag).trim();
                 if (text) current.lyrics.push(text);
             });
 
-            const populatedSections = sections.filter(section => section.chords.length || section.lyrics.length);
+            const populatedSections = sections.filter(section =>
+                section.chords.length || (!options.hideLyrics && section.lyrics.length)
+            );
             if (!populatedSections.length) {
                 const emptyMessage = document.createElement('p');
-                emptyMessage.className = 'text-slate-500 text-center py-6';
-                emptyMessage.textContent = 'Sin acordes ni letra cargados.';
+                emptyMessage.className = options.inline
+                    ? 'text-[10px] text-slate-500'
+                    : 'py-6 text-center text-slate-500';
+                emptyMessage.textContent = options.inline
+                    ? 'Agrega acordes entre corchetes para ver los bloques.'
+                    : 'Sin acordes ni letra cargados.';
                 container.appendChild(emptyMessage);
                 return;
             }
 
-            const currentTone = transposeChord(activeSong.currentToneInSession || activeSong.tone || 'C', transposeSteps);
+            const songTone = activeSong
+                ? activeSong.currentToneInSession || activeSong.tone || 'C'
+                : 'C';
+            const baseTone = options.tone || songTone;
+            const currentTone = options.transpose === false
+                ? baseTone
+                : transposeChord(baseTone, transposeSteps);
             populatedSections.forEach(section => {
+                if (options.inline) {
+                    section.chords.forEach(entry => {
+                        container.appendChild(createChordBlockTile(entry, currentTone, options.transpose !== false));
+                    });
+                    return;
+                }
                 const sectionCard = document.createElement('section');
                 sectionCard.className = 'mb-2 flex items-start gap-2 rounded-lg border border-slate-700 bg-slate-950/60 p-2 last:mb-0';
                 const heading = document.createElement('h3');
@@ -3429,23 +3552,12 @@
                 if (section.chords.length) {
                     const chordGrid = document.createElement('div');
                     chordGrid.className = 'flex flex-wrap gap-1';
-                    section.chords.forEach(rawChord => {
-                        const chord = transposeChord(rawChord, transposeSteps);
-                        const type = getKeyAwareChordHarmonyType(chord, currentTone);
-                        const card = document.createElement('div');
-                        card.className = `harmony-${type} flex items-center gap-1 rounded-md border px-1.5 py-1`;
-                        const degree = document.createElement('span');
-                        degree.className = 'text-[9px] font-bold leading-none opacity-75';
-                        degree.textContent = `[${getRelativeChordDegree(chord, currentTone) || '?'}]`;
-                        const name = document.createElement('span');
-                        name.className = 'font-mono text-xs font-black leading-none';
-                        name.textContent = formatChordForDisplay(chord);
-                        card.append(degree, name);
-                        chordGrid.appendChild(card);
+                    section.chords.forEach(entry => {
+                        chordGrid.appendChild(createChordBlockTile(entry, currentTone, options.transpose !== false));
                     });
                     sectionContent.appendChild(chordGrid);
                 }
-                if (section.lyrics.length) {
+                if (!options.hideLyrics && section.lyrics.length) {
                     const lyric = document.createElement('p');
                     lyric.className = 'mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-300';
                     lyric.textContent = section.lyrics.join(' ');
@@ -3453,6 +3565,18 @@
                 }
                 sectionCard.appendChild(sectionContent);
                 container.appendChild(sectionCard);
+            });
+        }
+
+        function renderQuickLyricsBlockPreview() {
+            const container = document.getElementById('quick-lyrics-chord-preview');
+            if (!container) return;
+            const tone = document.getElementById('quick-edit-tone').value || 'C';
+            renderChordBlocks(container, document.getElementById('quick-lyrics-textarea').value, {
+                tone,
+                transpose: false,
+                inline: true,
+                hideLyrics: true
             });
         }
 
@@ -4672,6 +4796,7 @@
             quickLyricsEditMode = 'text';
             quickLyricsSectionDrafts = [];
             setQuickLyricsEditMode('text');
+            renderQuickLyricsBlockPreview();
 
             const editYtUrl = document.getElementById('edit-youtube-url');
             const editYtTitle = document.getElementById('edit-youtube-title');
@@ -4722,6 +4847,7 @@
             textarea.focus();
             textarea.selectionStart = textarea.selectionEnd = start + tag.length;
             textarea.scrollTop = prevScrollTop; 
+            if (targetTextareaId === 'quick-lyrics-textarea') renderQuickLyricsBlockPreview();
         }
 
         function saveQuickLyrics() {
